@@ -21,11 +21,21 @@
           window.addEventListener('unhandledrejection', function(event) {
             var reason = event.reason;
             var msg = typeof reason === 'string' ? reason : (reason && reason.message) ? reason.message : '';
+            var stack = reason && reason.stack ? String(reason.stack) : '';
+            var isTransientFetch =
+              msg === 'Failed to fetch' &&
+              (!stack ||
+                stack.indexOf('chrome-extension://') !== -1 ||
+                stack.indexOf('moz-extension://') !== -1 ||
+                stack.indexOf('@vite/client') !== -1 ||
+                stack.indexOf('firebase') !== -1 ||
+                stack.indexOf('googleapis') !== -1);
             if (
               (reason && reason.name === 'AbortError') ||
               msg.includes('signal is aborted') ||
               msg.includes('aborted without reason') ||
-              msg.includes('The user aborted a request')
+              msg.includes('The user aborted a request') ||
+              isTransientFetch
             ) {
               event.preventDefault();
               event.stopImmediatePropagation();
@@ -33,15 +43,18 @@
             }
           }, true);
 
-          // Define getter & setter for window.fetch and Window.prototype.fetch so any extension can set it safely
+          // Define getter & setter for window.fetch so any extension can assign it safely without TypeError
           try {
-            var currentFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : undefined;
+            var nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : undefined;
+            var currentFetch = nativeFetch;
             var fetchDescriptor = {
               get: function() {
                 return currentFetch;
               },
               set: function(fn) {
-                currentFetch = fn;
+                if (typeof fn === 'function') {
+                  currentFetch = fn;
+                }
               },
               configurable: true,
               enumerable: true
@@ -50,12 +63,6 @@
             try {
               Object.defineProperty(window, 'fetch', fetchDescriptor);
             } catch (e1) {}
-
-            if (typeof Window !== 'undefined' && Window.prototype) {
-              try {
-                Object.defineProperty(Window.prototype, 'fetch', fetchDescriptor);
-              } catch (e2) {}
-            }
           } catch (e) {}
         }
       })();

@@ -521,6 +521,14 @@ export const TourBookingsView: React.FC<TourBookingsViewProps> = () => {
                           <span className={`font-black ${isNonAc ? 'text-amber-700' : 'text-blue-700'}`}>
                             {isNonAc ? 'Non-AC' : 'AC'}
                           </span>
+                          {(b.couplesCount || 0) > 0 && (
+                            <>
+                              <span className="text-zinc-300">·</span>
+                              <span className="px-1.5 py-0.5 rounded bg-pink-100 text-pink-900 border border-pink-300 text-[10px] font-black leading-none">
+                                🛏️ {b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}
+                              </span>
+                            </>
+                          )}
                         </div>
                         <div className="text-[11px] text-zinc-500 truncate mt-0.5">
                           <span className="font-bold text-zinc-800">{b.destination}</span>
@@ -977,6 +985,11 @@ export const TourBookingsView: React.FC<TourBookingsViewProps> = () => {
                           🚆 AC
                         </span>
                       )}
+                      {(b.couplesCount || 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-pink-100 text-pink-900 border border-pink-300 font-black text-[10px]">
+                          🛏️ {b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}
+                        </span>
+                      )}
                       <span className="text-zinc-500 text-[10px] truncate">
                         ({b.members.map((m) => m.name).slice(0, 2).join(', ')}
                         {b.members.length > 2 ? '...' : ''})
@@ -1398,6 +1411,11 @@ export const TourBookingsView: React.FC<TourBookingsViewProps> = () => {
                       ) : (
                         <span className="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-900 border border-blue-400 text-[10px] font-black">
                           🚆 AC
+                        </span>
+                      )}
+                      {(b.couplesCount || 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-pink-100 text-pink-900 border border-pink-300 text-[10px] font-black">
+                          🛏️ {b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}
                         </span>
                       )}
                     </div>

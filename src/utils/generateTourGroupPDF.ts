@@ -88,8 +88,9 @@ export const generateTourGroupPDF = (
     ...options,
   };
 
-  // Filter bookings by paymentFilter
+  // Exclude Cancelled bookings strictly and filter by paymentFilter
   const filteredBookings = bookings.filter((b) => {
+    if (b.bookingStatus === 'Cancelled') return false;
     const tot = Number(b.totalAmount || 0);
     const adv = Number(b.advancePaid || 0);
     const due = Math.max(0, tot - adv);
@@ -139,11 +140,6 @@ export const generateTourGroupPDF = (
   let fullPaidCount = 0;
   let baakiCount = 0;
 
-  const walletTotals: Record<string, number> = {
-    'Sahil (Tour)': 0,
-    'Rizwan (Tour)': 0,
-  };
-
   sortedBookings.forEach((b) => {
     const tot = Number(b.totalAmount || 0);
     const adv = Number(b.advancePaid || 0);
@@ -153,16 +149,6 @@ export const generateTourGroupPDF = (
       fullPaidCount++;
     } else {
       baakiCount++;
-    }
-
-    if (Array.isArray(b.paymentHistory) && b.paymentHistory.length > 0) {
-      b.paymentHistory.forEach((entry) => {
-        const w = entry.walletName || b.walletName || 'Rizwan (Tour)';
-        walletTotals[w] = (walletTotals[w] || 0) + Number(entry.amount || 0);
-      });
-    } else if (adv > 0) {
-      const w = b.walletName || 'Rizwan (Tour)';
-      walletTotals[w] = (walletTotals[w] || 0) + adv;
     }
   });
 
@@ -241,125 +227,31 @@ export const generateTourGroupPDF = (
   );
 
   // ---------------------------------------------------------
-  // 2. MODERN 4-CARD KPI SUMMARY STRIP
+  // 2. SIMPLE SINGLE-LINE SUMMARY BAR (NO PERCENTAGES)
   // ---------------------------------------------------------
   let tableStartY = 36;
-  const anyAmountShown = cfg.showTotalAmount || cfg.showAdvanceAmount || cfg.showDueAmount;
 
   if (cfg.showTopSummaryCards) {
-    const boxY = 35;
-    const boxHeight = 19;
-    const gap = 3;
+    const barY = 35;
+    const summaryParts: string[] = [
+      `Bookings: ${totalBookings}`,
+      `Total PAX: ${totalPax}`,
+    ];
+    if (cfg.showTotalAmount) summaryParts.push(`Total: ${formatRs(totalPackageValue)}`);
+    if (cfg.showAdvanceAmount) summaryParts.push(`Received: ${formatRs(totalAdvanceReceived)}`);
+    if (cfg.showDueAmount) summaryParts.push(`Baaki Due: ${formatRs(totalBaakiDue)}`);
 
-    if (anyAmountShown) {
-      const boxWidth = (contentWidth - gap * 3) / 4;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(marginX, barY, contentWidth, 10.5, 2, 2, 'FD');
 
-      // Helper to draw a modern card with top colored accent bar
-      const drawModernCard = (
-        x: number,
-        accentRgb: [number, number, number],
-        bgRgb: [number, number, number],
-        borderRgb: [number, number, number],
-        label: string,
-        mainValue: string,
-        valueRgb: [number, number, number],
-        subText: string
-      ) => {
-        doc.setFillColor(...bgRgb);
-        doc.setDrawColor(...borderRgb);
-        doc.setLineWidth(0.3);
-        doc.roundedRect(x, boxY, boxWidth, boxHeight, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.4);
+    doc.setTextColor(15, 23, 42);
+    doc.text(summaryParts.join('   |   '), marginX + 4, barY + 6.7);
 
-        // Top accent bar inside card
-        doc.setFillColor(...accentRgb);
-        doc.rect(x + 0.5, boxY + 0.5, boxWidth - 1, 1.5, 'F');
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.8);
-        doc.setTextColor(100, 116, 139);
-        doc.text(label, x + 3, boxY + 6);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10.5);
-        doc.setTextColor(...valueRgb);
-        doc.text(mainValue, x + 3, boxY + 12.5);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.5);
-        doc.setTextColor(71, 85, 105);
-        doc.text(subText, x + 3, boxY + 16.8);
-      };
-
-      const sahilAmt = walletTotals['Sahil (Tour)'] || 0;
-      const rizwanAmt = walletTotals['Rizwan (Tour)'] || 0;
-
-      // Card 1: Bookings & PAX
-      drawModernCard(
-        marginX,
-        [15, 23, 42],
-        [248, 250, 252],
-        [203, 213, 225],
-        'BOOKINGS & PAX',
-        `${totalBookings} Bkgs  |  ${totalPax} PAX`,
-        [15, 23, 42],
-        `Full Paid: ${fullPaidCount}  •  Due: ${baakiCount}`
-      );
-
-      // Card 2: Total Package Value
-      drawModernCard(
-        marginX + (boxWidth + gap) * 1,
-        [37, 99, 235],
-        [248, 250, 252],
-        [203, 213, 225],
-        'TOTAL PACKAGE VALUE',
-        cfg.showTotalAmount ? formatRs(totalPackageValue) : '-',
-        [15, 23, 42],
-        `Across ${totalBookings} confirmed bookings`
-      );
-
-      // Card 3: Advance / Received
-      drawModernCard(
-        marginX + (boxWidth + gap) * 2,
-        [16, 185, 129],
-        [240, 253, 244],
-        [134, 239, 172],
-        'ADVANCE / RECEIVED',
-        cfg.showAdvanceAmount ? formatRs(totalAdvanceReceived) : '-',
-        [4, 120, 87],
-        cfg.showAccountAndMode
-          ? `Sahil: ${formatRs(sahilAmt)} | Rizwan: ${formatRs(rizwanAmt)}`
-          : 'Total Amount Collected'
-      );
-
-      // Card 4: Remaining Baaki (Due)
-      drawModernCard(
-        marginX + (boxWidth + gap) * 3,
-        [244, 63, 94],
-        [255, 241, 242],
-        [253, 164, 175],
-        'REMAINING BAAKI (DUE)',
-        cfg.showDueAmount ? formatRs(totalBaakiDue) : '-',
-        [190, 18, 60],
-        baakiCount > 0 ? `Pending from ${baakiCount} booking(s)` : 'All bookings 100% Paid'
-      );
-
-      tableStartY = 58;
-    } else {
-      // Compact Summary Strip when Money is hidden (Hotel / Bus / Tour Manager Sheet)
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.3);
-      doc.roundedRect(marginX, boxY, contentWidth, 11, 2, 2, 'FD');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.8);
-      doc.setTextColor(15, 23, 42);
-      doc.text(
-        `Total Confirmed Bookings: ${totalBookings}    •    Total Passengers (PAX): ${totalPax}`,
-        marginX + 4,
-        boxY + 7
-      );
-      tableStartY = 50;
-    }
+    tableStartY = 49;
   }
 
   // ---------------------------------------------------------
@@ -531,10 +423,14 @@ export const generateTourGroupPDF = (
                 m.seatBerthPreference && m.seatBerthPreference !== 'No Preference'
                   ? ` [${m.seatBerthPreference}]`
                   : '';
-              const notesStr =
-                isFirstInBooking && cfg.showSpecialNotes && b.specialNotes
-                  ? `\nNote: ${b.specialNotes}`
+              const roomLabel =
+                isFirstInBooking && cfg.showSpecialNotes && (b.couplesCount || 0) > 0
+                  ? `${b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}`
                   : '';
+              const combinedNote = [roomLabel, isFirstInBooking && cfg.showSpecialNotes ? b.specialNotes : '']
+                .filter(Boolean)
+                .join(' • ');
+              const notesStr = combinedNote ? `\nNote: ${combinedNote}` : '';
               row.push(`${m.name || '-'}${berth}${notesStr}`);
               break;
             }
@@ -623,8 +519,15 @@ export const generateTourGroupPDF = (
               .join('\n')
           : `1. ${b.customerName}`;
 
+      const roomText =
+        (b.couplesCount || 0) > 0
+          ? b.couplesCount === 1
+            ? 'Room'
+            : `${b.couplesCount} Rooms`
+          : '';
+      const combinedNoteText = [roomText, b.specialNotes || ''].filter(Boolean).join(' • ');
       const notesLine =
-        cfg.showSpecialNotes && b.specialNotes ? `\nNote: ${b.specialNotes}` : '';
+        cfg.showSpecialNotes && combinedNoteText ? `\nNote: ${combinedNoteText}` : '';
 
       // Payment & wallet info (Account + Payment Mode)
       const walletLabel = (b.walletName || 'Rizwan (Tour)').replace(' (Tour)', '');
@@ -655,11 +558,7 @@ export const generateTourGroupPDF = (
         }
       }
 
-      const statusLabel = isFullPaid
-        ? 'FULL PAID'
-        : adv > 0
-        ? `DUE\n(${Math.round((adv / Math.max(1, total)) * 100)}% Paid)`
-        : 'UNPAID';
+      const statusLabel = isFullPaid ? 'FULL PAID' : adv > 0 ? 'DUE' : 'UNPAID';
 
       const row: string[] = [];
       columns.forEach((col) => {
@@ -696,7 +595,7 @@ export const generateTourGroupPDF = (
             row.push(`${memberLines}${notesLine}`);
             break;
           case 'notesOnly':
-            row.push(b.specialNotes || '-');
+            row.push(combinedNoteText || '-');
             break;
           case 'travelClass':
             row.push(`${b.travelClass || 'Train'}`);

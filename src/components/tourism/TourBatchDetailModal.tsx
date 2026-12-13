@@ -66,7 +66,7 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
 
   const [activeView, setActiveView] = useState<'manifest' | 'account'>('manifest');
   const [cashTab, setCashTab] = useState<'cash_in' | 'cash_out'>('cash_in');
-  const [classFilter, setClassFilter] = useState<'ALL' | 'AC' | 'NON_AC' | 'CANCELLED'>('ALL');
+  const [classFilter, setClassFilter] = useState<'ALL' | 'AC' | 'NON_AC' | 'DUE' | 'PAID' | 'CANCELLED'>('ALL');
   const [manifestSearchQuery, setManifestSearchQuery] = useState('');
   const [paymentModalBooking, setPaymentModalBooking] = useState<TourBooking | null>(null);
   const [cancelModalBooking, setCancelModalBooking] = useState<TourBooking | null>(null);
@@ -137,6 +137,27 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
     return { acBookings, acPax, nonAcBookings, nonAcPax };
   }, [activeBookings]);
 
+  const paymentStats = useMemo(() => {
+    let dueCount = 0;
+    let duePax = 0;
+    let paidCount = 0;
+    let paidPax = 0;
+    activeBookings.forEach((b) => {
+      const pax = Number(b.membersCount || 1);
+      const tot = Number(b.totalAmount || 0);
+      const adv = Number(b.advancePaid || 0);
+      const due = Math.max(0, tot - adv);
+      if (due === 0 && tot > 0) {
+        paidCount += 1;
+        paidPax += pax;
+      } else {
+        dueCount += 1;
+        duePax += pax;
+      }
+    });
+    return { dueCount, duePax, paidCount, paidPax };
+  }, [activeBookings]);
+
   const filteredManifestBookings = useMemo(() => {
     const q = manifestSearchQuery.trim().toLowerCase();
     const matchesQuery = (b: TourBooking) => {
@@ -155,6 +176,14 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
     const filteredActive = activeBookings.filter((b) => {
       if (classFilter === 'AC' && isNonAcTravelClass(b.travelClass)) return false;
       if (classFilter === 'NON_AC' && !isNonAcTravelClass(b.travelClass)) return false;
+      if (classFilter === 'DUE' || classFilter === 'PAID') {
+        const tot = Number(b.totalAmount || 0);
+        const adv = Number(b.advancePaid || 0);
+        const due = Math.max(0, tot - adv);
+        const isFullPaid = due === 0 && tot > 0;
+        if (classFilter === 'DUE' && isFullPaid) return false;
+        if (classFilter === 'PAID' && !isFullPaid) return false;
+      }
       return matchesQuery(b);
     });
 
@@ -726,6 +755,11 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
                                     🚆 AC
                                   </span>
                                 )}
+                                {(b.couplesCount || 0) > 0 && (
+                                  <span className="px-2 py-0.5 rounded-lg bg-pink-100 text-pink-900 border border-pink-300 text-[10px] font-black">
+                                    🛏️ {b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[11px] font-bold text-zinc-600 mt-0.5 flex items-center gap-2 flex-wrap">
                                 <span className="px-2 py-0.2 rounded bg-zinc-100 border border-zinc-300 text-zinc-900">
@@ -997,6 +1031,28 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setClassFilter('DUE')}
+                    className={`h-8 px-3 rounded-lg text-[11px] font-black whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                      classFilter === 'DUE'
+                        ? 'bg-orange-600 text-white border-orange-700'
+                        : 'bg-orange-50 text-orange-900 border-orange-200'
+                    }`}
+                  >
+                    Payment Baaki ({paymentStats.dueCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClassFilter('PAID')}
+                    className={`h-8 px-3 rounded-lg text-[11px] font-black whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                      classFilter === 'PAID'
+                        ? 'bg-emerald-600 text-white border-emerald-700'
+                        : 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                    }`}
+                  >
+                    Full Paid ({paymentStats.paidCount})
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setClassFilter('CANCELLED')}
                     className={`h-8 px-3 rounded-lg text-[11px] font-black whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
                       classFilter === 'CANCELLED'
@@ -1050,7 +1106,7 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
 
                 {/* Second Row: AC / Non-AC Filter Pills + Expand All + Book Passenger Button */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  {/* AC vs Non-AC vs Cancelled/Lost Filter Pills inside Tour Folder */}
+                  {/* AC vs Non-AC vs Payment Baaki / Full Paid vs Cancelled/Lost Filter Pills inside Tour Folder */}
                   <div className="flex items-center gap-1.5 flex-wrap bg-zinc-100 p-1 rounded-xl border border-zinc-300">
                     <button
                       type="button"
@@ -1084,6 +1140,28 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
                       }`}
                     >
                       🚂 Non-AC ({acStats.nonAcPax} Pax)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setClassFilter('DUE')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                        classFilter === 'DUE'
+                          ? 'bg-orange-600 text-white border-orange-700 shadow-2xs'
+                          : 'bg-orange-50 text-orange-900 border-orange-300 hover:bg-orange-100'
+                      }`}
+                    >
+                      ⏳ Payment Baaki ({paymentStats.dueCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setClassFilter('PAID')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                        classFilter === 'PAID'
+                          ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
+                          : 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                      }`}
+                    >
+                      ✅ Full Paid ({paymentStats.paidCount})
                     </button>
                     <button
                       type="button"
@@ -1341,6 +1419,14 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
                                 >
                                   {isNonAc ? 'Non-AC' : 'AC'}
                                 </span>
+                                {(b.couplesCount || 0) > 0 && (
+                                  <>
+                                    <span className="text-zinc-300">·</span>
+                                    <span className="px-1.5 py-0.5 rounded bg-pink-100 text-pink-900 border border-pink-300 text-[10px] font-black leading-none">
+                                      🛏️ {b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </div>
 
@@ -1543,6 +1629,11 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
                             ) : (
                               <span className="px-2.5 py-0.5 rounded-lg bg-blue-100 text-blue-900 border border-blue-400 text-[11px] font-black shadow-2xs">
                                 🚆 AC
+                              </span>
+                            )}
+                            {(b.couplesCount || 0) > 0 && (
+                              <span className="px-2.5 py-0.5 rounded-lg bg-pink-100 text-pink-900 border border-pink-300 text-[11px] font-black shadow-2xs">
+                                🛏️ {b.couplesCount === 1 ? 'Room' : `${b.couplesCount} Rooms`}
                               </span>
                             )}
 
@@ -2107,6 +2198,7 @@ export const TourBatchDetailModal: React.FC<TourBatchDetailModalProps> = ({
         isOpen={isPDFModalOpen}
         onClose={() => setIsPDFModalOpen(false)}
         initialBatchId={batch.id}
+        initialPaymentFilter={classFilter === 'DUE' ? 'Due' : classFilter === 'PAID' ? 'Paid' : 'ALL'}
       />
 
       <TourWhatsAppShareModal

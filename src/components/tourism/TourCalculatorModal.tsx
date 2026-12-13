@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { TravelClass } from '../../types';
+import { isRoomEligibleMember, calculateRoomUnitCharge } from '../../utils/tourPricing';
 
 interface TourCalculatorModalProps {
   isOpen: boolean;
@@ -110,13 +111,21 @@ export const TourCalculatorModal: React.FC<TourCalculatorModalProps> = ({
       return { index: idx + 1, age: ageNum, fare, label };
     });
 
-    const roomsTotal = privateRooms * coupleRoomSurcharge;
+    const eligibleKidsForRoom = children.filter((child) => {
+      const ageNum = child.age !== '' ? Number(child.age) : 6;
+      return isRoomEligibleMember(ageNum);
+    }).length;
+    const roomEligiblePax = adultsCount + eligibleKidsForRoom;
+    const roomUnitPrice = calculateRoomUnitCharge(roomEligiblePax, coupleRoomSurcharge);
+    const roomsTotal = privateRooms * roomUnitPrice;
     const grandTotal = adultsTotal + kidsTotal + roomsTotal;
 
     return {
       adultsTotal,
       kidsTotal,
       roomsTotal,
+      roomUnitPrice,
+      roomEligiblePax,
       grandTotal,
       kidsDetails,
     };
@@ -182,7 +191,13 @@ export const TourCalculatorModal: React.FC<TourCalculatorModalProps> = ({
           )
         : []),
       ...(privateRooms > 0
-        ? [`• Private Room (${privateRooms}): +₹${calculation.roomsTotal.toLocaleString('en-IN')}`]
+        ? [
+            `• Private Room (${privateRooms}): ${
+              calculation.roomsTotal === 0
+                ? 'FREE (4+ Pax)'
+                : `+₹${calculation.roomsTotal.toLocaleString('en-IN')}`
+            }`,
+          ]
         : []),
       `------------------------`,
       `*TOTAL AMOUNT: ₹${calculation.grandTotal.toLocaleString('en-IN')}*`,
@@ -191,7 +206,7 @@ export const TourCalculatorModal: React.FC<TourCalculatorModalProps> = ({
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(buildShareText());
+    navigator.clipboard?.writeText(buildShareText()).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -299,7 +314,11 @@ export const TourCalculatorModal: React.FC<TourCalculatorModalProps> = ({
             {/* Separate Room Counter */}
             <div className="p-2 sm:p-3 rounded-2xl bg-pink-50/60 border border-pink-200 flex flex-col items-center justify-between">
               <span className="text-[10px] sm:text-[11px] font-black uppercase text-pink-950 text-center leading-tight">Private Room</span>
-              <span className="text-[9px] sm:text-[10px] text-pink-700 font-semibold mb-1.5 font-mono tabular-nums">+₹{coupleRoomSurcharge}</span>
+              <span className="text-[9px] sm:text-[10px] text-pink-700 font-semibold mb-1.5 font-mono tabular-nums text-center">
+                {calculation.roomUnitPrice === 0
+                  ? 'FREE (4+ Pax)'
+                  : `+₹${calculation.roomUnitPrice}${calculation.roomEligiblePax === 3 ? ' (3 Pax)' : ''}`}
+              </span>
               <div className="flex items-center gap-1 sm:gap-2">
                 <button
                   type="button"
@@ -484,7 +503,9 @@ export const TourCalculatorModal: React.FC<TourCalculatorModalProps> = ({
                   <div className="text-amber-300">Kids: ₹{calculation.kidsTotal.toLocaleString('en-IN')}</div>
                 )}
                 {privateRooms > 0 && (
-                  <div className="text-pink-300">Room: +₹{calculation.roomsTotal.toLocaleString('en-IN')}</div>
+                  <div className="text-pink-300">
+                    Room: {calculation.roomsTotal === 0 ? 'FREE' : `+₹${calculation.roomsTotal.toLocaleString('en-IN')}`}
+                  </div>
                 )}
               </div>
             </div>

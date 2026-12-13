@@ -65,7 +65,6 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
     }
   }, [isOpen, initialBatchId, initialPaymentFilter]);
 
-  // Apply amount preset helper
   const applyAmountPreset = (preset: AmountDisplayPreset) => {
     setAmountPreset(preset);
     switch (preset) {
@@ -112,7 +111,6 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
     }
   };
 
-  // Apply full quick template
   const applyQuickTemplate = (
     template: 'full_all' | 'first_person_summary' | 'due_collection' | 'hotel_manager_no_money' | 'passenger_serial'
   ) => {
@@ -179,13 +177,17 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
     }
   };
 
-  // Filtered bookings preview count
+  // Active (non-cancelled) bookings filtered by selected batch & payment filter
+  const activeTourBookings = useMemo(
+    () => (customBookings || tourBookings).filter((b) => b.bookingStatus !== 'Cancelled'),
+    [customBookings, tourBookings]
+  );
+
   const targetBookings = useMemo(() => {
-    const base = customBookings || tourBookings;
     const byBatch =
       selectedBatchId === 'ALL'
-        ? base
-        : base.filter((b) => b.tourBatchId === selectedBatchId);
+        ? activeTourBookings
+        : activeTourBookings.filter((b) => b.tourBatchId === selectedBatchId);
 
     return byBatch.filter((b) => {
       const tot = Number(b.totalAmount || 0);
@@ -196,7 +198,7 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
       if (paymentFilter === 'Due' && isPaid) return false;
       return true;
     });
-  }, [customBookings, tourBookings, selectedBatchId, paymentFilter]);
+  }, [activeTourBookings, selectedBatchId, paymentFilter]);
 
   const previewStats = useMemo(() => {
     const pax = targetBookings.reduce(
@@ -256,7 +258,8 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
     onClose();
   };
 
-  const ToggleChip = ({
+  // Single-line full-width option row — crystal clear, zero truncation
+  const OptionRow = ({
     checked,
     onChange,
     label,
@@ -268,41 +271,50 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
     <button
       type="button"
       onClick={() => onChange(!checked)}
-      className={`px-3 py-2 rounded-xl border-2 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer text-left ${
+      className={`w-full px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer text-left ${
         checked
-          ? 'bg-zinc-950 text-white border-zinc-950 shadow-2xs'
-          : 'bg-zinc-50 text-zinc-600 border-zinc-300 hover:border-zinc-500'
+          ? 'bg-zinc-950 text-white border-zinc-950'
+          : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
       }`}
     >
-      {checked ? (
-        <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
-      ) : (
-        <Square className="w-4 h-4 text-zinc-400 shrink-0" />
-      )}
-      <span className="truncate">{label}</span>
+      <span className="flex items-center gap-2.5">
+        {checked ? (
+          <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
+        ) : (
+          <Square className="w-4 h-4 text-zinc-400 shrink-0" />
+        )}
+        <span>{label}</span>
+      </span>
+      <span
+        className={`text-[10px] font-black uppercase tracking-wide shrink-0 ${
+          checked ? 'text-emerald-400' : 'text-zinc-400'
+        }`}
+      >
+        {checked ? 'ON' : 'OFF'}
+      </span>
     </button>
   );
 
   return (
     <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-xs overflow-hidden sm:overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white text-zinc-950 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t-2 sm:border-2 border-zinc-900 overflow-hidden my-0 sm:my-auto max-h-[94dvh] sm:max-h-[94vh] flex flex-col">
+      <div className="relative w-full max-w-xl bg-white text-zinc-950 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t-2 sm:border-2 border-zinc-900 overflow-hidden my-0 sm:my-auto max-h-[94dvh] sm:max-h-[92vh] flex flex-col">
         {/* Mobile bottom-sheet grab handle */}
         <div className="sm:hidden flex justify-center pt-2 pb-0.5 bg-white shrink-0">
           <div className="w-10 h-1 rounded-full bg-zinc-300" />
         </div>
 
         {/* Header */}
-        <div className="bg-white px-4 py-3 sm:px-5 sm:py-4 border-b-2 border-zinc-900 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black shadow-xs shrink-0">
-              <FileDown className="w-5 h-5 stroke-[2.5]" />
+        <div className="bg-white px-4 py-3 sm:px-5 sm:py-3.5 border-b border-zinc-200 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black shrink-0">
+              <FileDown className="w-4.5 h-4.5 stroke-[2.5]" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-lg font-black tracking-tight text-zinc-950 truncate">
-                Customize &amp; Download Group PDF
+              <h2 className="text-sm sm:text-base font-black tracking-tight text-zinc-950 truncate">
+                Download Simple PDF
               </h2>
-              <p className="text-[11px] text-zinc-600 font-semibold truncate">
-                Select what details, members mode &amp; payment columns you want in the PDF
+              <p className="text-[11px] text-zinc-500 font-semibold truncate">
+                Cancelled bookings automatically excluded
               </p>
             </div>
           </div>
@@ -317,228 +329,175 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-3.5 sm:p-5 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1 bg-zinc-50/50">
-          {/* Quick 1-Click Templates */}
-          <div className="p-3.5 rounded-2xl bg-white border-2 border-zinc-900 space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-zinc-600 flex items-center gap-1">
-              <Sparkles size={12} className="text-amber-500" />
-              <span>Quick 1-Click PDF Templates (Ready Presets):</span>
+        <div className="p-3.5 sm:p-5 overflow-y-auto overscroll-contain space-y-3.5 text-xs flex-1 bg-zinc-50">
+          {/* Quick Presets (Single-line clean list / horizontal scroll on tiny mobile) */}
+          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 space-y-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-700 flex items-center gap-1.5">
+              <Sparkles size={13} className="text-amber-500" />
+              <span>Quick Presets</span>
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => applyQuickTemplate('full_all')}
-                className="p-2.5 rounded-xl border-2 border-zinc-900 bg-zinc-950 text-white text-left hover:bg-zinc-800 transition-all cursor-pointer"
-              >
-                <div className="font-black text-xs">📋 Full All Details</div>
-                <div className="text-[9px] text-zinc-300 mt-0.5">
-                  All Members + Advance + Due + Account/Mode
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => applyQuickTemplate('first_person_summary')}
-                className="p-2.5 rounded-xl border-2 border-zinc-300 bg-zinc-50 hover:border-zinc-900 text-zinc-950 text-left transition-all cursor-pointer"
-              >
-                <div className="font-black text-xs">👤 1st Person + Payment</div>
-                <div className="text-[9px] text-zinc-500 mt-0.5">
-                  Single Customer + Phone + PAX + Adv/Due
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => applyQuickTemplate('due_collection')}
-                className="p-2.5 rounded-xl border-2 border-rose-300 bg-rose-50/70 hover:border-rose-600 text-rose-950 text-left transition-all cursor-pointer"
-              >
-                <div className="font-black text-xs">⏳ Only Baaki Due List</div>
-                <div className="text-[9px] text-rose-700 mt-0.5">
-                  Sirf jinka payment baaki hai unki list
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => applyQuickTemplate('hotel_manager_no_money')}
-                className="p-2.5 rounded-xl border-2 border-emerald-300 bg-emerald-50/70 hover:border-emerald-600 text-emerald-950 text-left transition-all cursor-pointer"
-              >
-                <div className="font-black text-xs">🚌 Hotel / Manager List</div>
-                <div className="text-[9px] text-emerald-800 mt-0.5">
-                  All Members + Phone (Without Money/Rates)
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => applyQuickTemplate('passenger_serial')}
-                className="p-2.5 rounded-xl border-2 border-blue-300 bg-blue-50/70 hover:border-blue-600 text-blue-950 text-left transition-all cursor-pointer"
-              >
-                <div className="font-black text-xs">🔢 1-by-1 Passenger List</div>
-                <div className="text-[9px] text-blue-800 mt-0.5">
-                  Serial #1, #2, #3 row per passenger
-                </div>
-              </button>
+            <div className="space-y-1.5">
+              {[
+                {
+                  id: 'full_all' as const,
+                  title: 'Full All Details',
+                  sub: 'All members + Total, Advance & Baaki',
+                },
+                {
+                  id: 'first_person_summary' as const,
+                  title: '1st Person + Payment',
+                  sub: 'Lead customer + PAX + Payment details',
+                },
+                {
+                  id: 'due_collection' as const,
+                  title: 'Only Baaki Due List',
+                  sub: 'Sirf pending payment wali bookings',
+                },
+                {
+                  id: 'hotel_manager_no_money' as const,
+                  title: 'Hotel / Bus Manager List (No Money)',
+                  sub: 'All members + phone + room (bina rate ke)',
+                },
+                {
+                  id: 'passenger_serial' as const,
+                  title: '1-by-1 Passenger Serial List',
+                  sub: 'Har passenger ki alag serial line (No Money)',
+                },
+              ].map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyQuickTemplate(tpl.id)}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-950 hover:text-white hover:border-zinc-950 group text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <span className="font-black text-xs">{tpl.title}</span>
+                  <span className="text-[10px] text-zinc-500 group-hover:text-zinc-300 truncate">
+                    {tpl.sub}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* 1. Select Group Folder & Booking Filter */}
-          <div className="p-4 rounded-2xl bg-white border-2 border-zinc-900 space-y-3">
-            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+          {/* 1. Folder & Payment Filter */}
+          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 space-y-2.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
               <Folder size={13} />
-              <span>1. Select Group Folder &amp; Booking Status</span>
+              <span>1. Tour Folder &amp; Booking Filter</span>
             </span>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-600 mb-1">
-                  Tour Date Folder / Group
-                </label>
-                <select
-                  value={selectedBatchId}
-                  onChange={(e) => setSelectedBatchId(e.target.value)}
-                  className="w-full bg-zinc-50 border-2 border-zinc-900 rounded-xl px-3 py-2 text-zinc-950 font-black text-xs focus:outline-none cursor-pointer"
-                >
-                  <option value="ALL">📂 All Tour Groups / Folders ({tourBookings.length})</option>
-                  {tourBatches.map((b) => {
-                    const cnt = tourBookings.filter((bk) => bk.tourBatchId === b.id).length;
-                    return (
-                      <option key={b.id} value={b.id}>
-                        📂 {b.title} - {b.destination} ({cnt} Bookings)
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+            <select
+              value={selectedBatchId}
+              onChange={(e) => setSelectedBatchId(e.target.value)}
+              className="w-full bg-zinc-50 border border-zinc-300 focus:border-zinc-900 rounded-xl px-3 py-2.5 text-zinc-950 font-bold text-xs focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">All Tour Folders ({activeTourBookings.length} Active)</option>
+              {tourBatches.map((b) => {
+                const cnt = activeTourBookings.filter((bk) => bk.tourBatchId === b.id).length;
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.title} - {b.destination} ({cnt} Active)
+                  </option>
+                );
+              })}
+            </select>
 
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-600 mb-1">
-                  Konse Bookings Chahiye? (Status Filter)
-                </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[
-                    { id: 'ALL' as const, label: 'All Bookings' },
-                    { id: 'Due' as const, label: 'Only Baaki Due' },
-                    { id: 'Paid' as const, label: 'Only Full Paid' },
-                  ].map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setPaymentFilter(st.id)}
-                      className={`py-2 px-2 rounded-xl border-2 font-black text-[11px] transition-all cursor-pointer ${
-                        paymentFilter === st.id
-                          ? 'bg-zinc-950 text-white border-zinc-950'
-                          : 'bg-zinc-50 text-zinc-700 border-zinc-300 hover:border-zinc-900'
-                      }`}
-                    >
-                      {st.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { id: 'ALL' as const, label: 'All Active' },
+                { id: 'Due' as const, label: 'Payment Baaki' },
+                { id: 'Paid' as const, label: 'Full Paid' },
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setPaymentFilter(st.id)}
+                  className={`py-2 px-2 rounded-xl border font-black text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                    paymentFilter === st.id
+                      ? 'bg-zinc-950 text-white border-zinc-950'
+                      : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:border-zinc-400'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* 2. Members / Passengers Display Mode */}
-          <div className="p-4 rounded-2xl bg-white border-2 border-zinc-900 space-y-2.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+          {/* 2. Members Display Mode */}
+          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 space-y-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
               <Users size={13} />
-              <span>2. Members / Passengers Kese Dikhana He?</span>
+              <span>2. Passengers Display Mode</span>
             </span>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setMembersMode('all_members')}
-                className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                  membersMode === 'all_members'
-                    ? 'bg-zinc-950 text-white border-zinc-950 shadow-sm'
-                    : 'bg-zinc-50 text-zinc-900 border-zinc-300 hover:border-zinc-900'
-                }`}
-              >
-                <div className="font-black text-xs flex items-center gap-1.5">
-                  <Users size={13} />
-                  <span>All Members</span>
-                </div>
-                <div
-                  className={`text-[10px] mt-0.5 ${
-                    membersMode === 'all_members' ? 'text-zinc-300' : 'text-zinc-500'
-                  }`}
-                >
-                  Sabhi family members ke naam, age &amp; gender
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMembersMode('first_person_only')}
-                className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                  membersMode === 'first_person_only'
-                    ? 'bg-zinc-950 text-white border-zinc-950 shadow-sm'
-                    : 'bg-zinc-50 text-zinc-900 border-zinc-300 hover:border-zinc-900'
-                }`}
-              >
-                <div className="font-black text-xs flex items-center gap-1.5">
-                  <User size={13} />
-                  <span>Single / 1st Person Only</span>
-                </div>
-                <div
-                  className={`text-[10px] mt-0.5 ${
-                    membersMode === 'first_person_only' ? 'text-zinc-300' : 'text-zinc-500'
-                  }`}
-                >
-                  Sirf main customer ka naam + Total PAX
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMembersMode('one_row_per_member')}
-                className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
-                  membersMode === 'one_row_per_member'
-                    ? 'bg-zinc-950 text-white border-zinc-950 shadow-sm'
-                    : 'bg-zinc-50 text-zinc-900 border-zinc-300 hover:border-zinc-900'
-                }`}
-              >
-                <div className="font-black text-xs flex items-center gap-1.5">
-                  <ListOrdered size={13} />
-                  <span>1-by-1 Passenger Rows</span>
-                </div>
-                <div
-                  className={`text-[10px] mt-0.5 ${
-                    membersMode === 'one_row_per_member' ? 'text-zinc-300' : 'text-zinc-500'
-                  }`}
-                >
-                  Har passenger ki alag serial line (1 to {previewStats.pax})
-                </div>
-              </button>
+            <div className="space-y-1.5">
+              {[
+                {
+                  id: 'all_members' as const,
+                  icon: <Users size={14} />,
+                  title: 'All Members (Family / Group List)',
+                },
+                {
+                  id: 'first_person_only' as const,
+                  icon: <User size={14} />,
+                  title: 'Single / 1st Customer Name Only',
+                },
+                {
+                  id: 'one_row_per_member' as const,
+                  icon: <ListOrdered size={14} />,
+                  title: `1-by-1 Serial Passenger Rows (${previewStats.pax} Rows)`,
+                },
+              ].map((mode) => {
+                const active = membersMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setMembersMode(mode.id)}
+                    className={`w-full px-3 py-2.5 rounded-xl border text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-zinc-950 text-white border-zinc-950'
+                        : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      {mode.icon}
+                      <span>{mode.title}</span>
+                    </span>
+                    <span className={`text-[10px] font-black ${active ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                      {active ? 'SELECTED' : 'SELECT'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* 3. Amount & Payment Options */}
-          <div className="p-4 rounded-2xl bg-white border-2 border-zinc-900 space-y-3">
-            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 space-y-2.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
               <IndianRupee size={13} />
-              <span>3. Amount &amp; Payment Mode me Kya Chahiye?</span>
+              <span>3. Amount &amp; Payment Options</span>
             </span>
 
-            {/* Quick Amount Mode Selector */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            {/* Single-line Horizontal Scroll Amount Filter */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {[
-                { id: 'all_amounts' as const, label: '💰 All Amounts' },
-                { id: 'due_only' as const, label: '⏳ Only Baaki Due' },
-                { id: 'advance_only' as const, label: '✅ Only Advance' },
-                { id: 'advance_and_due' as const, label: '⚖️ Adv + Due' },
-                { id: 'no_amounts' as const, label: '🚫 No Amounts' },
+                { id: 'all_amounts' as const, label: 'All Amounts' },
+                { id: 'due_only' as const, label: 'Only Baaki Due' },
+                { id: 'advance_only' as const, label: 'Only Advance' },
+                { id: 'advance_and_due' as const, label: 'Advance + Due' },
+                { id: 'no_amounts' as const, label: 'No Amounts' },
               ].map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => applyAmountPreset(item.id)}
-                  className={`py-2 px-2 rounded-xl border-2 font-black text-[11px] transition-all cursor-pointer ${
+                  className={`py-1.5 px-3 rounded-lg border font-black text-[11px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     amountPreset === item.id
-                      ? 'bg-emerald-600 text-white border-emerald-800 shadow-xs'
-                      : 'bg-zinc-50 text-zinc-800 border-zinc-300 hover:border-zinc-900'
+                      ? 'bg-emerald-600 text-white border-emerald-700'
+                      : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:border-zinc-400'
                   }`}
                 >
                   {item.label}
@@ -546,109 +505,109 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
               ))}
             </div>
 
-            {/* Individual Payment Checkboxes */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-              <ToggleChip
+            {/* Single-line Full-width Checkboxes */}
+            <div className="space-y-1.5">
+              <OptionRow
+                checked={showTopSummaryCards}
+                onChange={setShowTopSummaryCards}
+                label="Top Summary Line (Bookings, PAX & Totals)"
+              />
+              <OptionRow
                 checked={showTotalAmount}
                 onChange={setShowTotalAmount}
-                label="Total Package (₹)"
+                label="Total Package Amount (₹)"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showAdvanceAmount}
                 onChange={setShowAdvanceAmount}
-                label="Advance / Received (₹)"
+                label="Advance / Received Amount (₹)"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showAccountAndMode}
                 onChange={setShowAccountAndMode}
-                label="Account & Mode (Sahil/Rizwan)"
+                label="Account & Payment Mode (Sahil / Rizwan • UPI / Cash)"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showDueAmount}
                 onChange={setShowDueAmount}
                 label="Baaki / Due Amount (₹)"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showPaymentStatus}
                 onChange={setShowPaymentStatus}
-                label="Status (Full Paid / Due)"
-              />
-              <ToggleChip
-                checked={showTopSummaryCards}
-                onChange={setShowTopSummaryCards}
-                label="Top Total Summary Cards"
+                label="Payment Status (Full Paid / Due)"
               />
             </div>
           </div>
 
-          {/* 4. Customer & Booking Columns Checkboxes */}
-          <div className="p-4 rounded-2xl bg-white border-2 border-zinc-900 space-y-2.5">
+          {/* 4. Booking Details & Page Layout */}
+          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900">
-                4. Customer &amp; Booking Columns
+              <span className="text-[11px] font-black uppercase tracking-wider text-zinc-800">
+                4. Booking Details &amp; Page Size
               </span>
 
-              <div className="flex items-center gap-1 bg-zinc-100 p-0.5 rounded-lg border border-zinc-300">
-                <button
-                  type="button"
-                  onClick={() => setOrientation('landscape')}
-                  className={`px-2 py-1 rounded-md text-[10px] font-black cursor-pointer ${
-                    orientation === 'landscape'
-                      ? 'bg-zinc-950 text-white'
-                      : 'text-zinc-600 hover:text-zinc-950'
-                  }`}
-                >
-                  Landscape (Wide A4)
-                </button>
+              <div className="flex items-center gap-1 bg-zinc-100 p-0.5 rounded-lg border border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setOrientation('portrait')}
-                  className={`px-2 py-1 rounded-md text-[10px] font-black cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-black cursor-pointer ${
                     orientation === 'portrait'
                       ? 'bg-zinc-950 text-white'
                       : 'text-zinc-600 hover:text-zinc-950'
                   }`}
                 >
-                  Portrait (Vertical A4)
+                  Portrait (Vertical)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrientation('landscape')}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-black cursor-pointer ${
+                    orientation === 'landscape'
+                      ? 'bg-zinc-950 text-white'
+                      : 'text-zinc-600 hover:text-zinc-950'
+                  }`}
+                >
+                  Landscape (Wide)
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <ToggleChip
+            <div className="space-y-1.5">
+              <OptionRow
                 checked={showCustomerName}
                 onChange={setShowCustomerName}
                 label="Customer Name"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showCustomerPhone}
                 onChange={setShowCustomerPhone}
                 label="Mobile Number"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showCity}
                 onChange={setShowCity}
                 label="City / Village"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showBookingIdAndDate}
                 onChange={setShowBookingIdAndDate}
-                label="Booking ID & Date"
+                label="Booking ID & Tour Date"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showPaxCount}
                 onChange={setShowPaxCount}
                 label="Total PAX Count"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showTravelClass}
                 onChange={setShowTravelClass}
-                label="Travel Mode (3AC/Sleeper)"
+                label="Travel Class (AC / Non-AC / Sleeper)"
               />
-              <ToggleChip
+              <OptionRow
                 checked={showSpecialNotes}
                 onChange={setShowSpecialNotes}
-                label="Special Notes / Room"
+                label="Room & Special Notes"
               />
             </div>
           </div>
@@ -657,29 +616,29 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-zinc-950 text-white flex items-center justify-between flex-wrap gap-2">
             <div>
               <span className="text-[10px] text-zinc-400 font-bold uppercase block">
-                Ready to Export in PDF:
+                Ready for PDF Export
               </span>
               <span className="text-xs sm:text-sm font-black text-white">
-                {previewStats.bookingsCount} Bookings • {previewStats.pax} Passengers (PAX)
+                {previewStats.bookingsCount} Active Bookings • {previewStats.pax} PAX
               </span>
             </div>
             <div className="flex items-center gap-3 font-mono text-xs">
               <span className="text-emerald-400 font-bold">
-                Adv: {formatCurrency(previewStats.adv)}
+                Recd: {formatCurrency(previewStats.adv)}
               </span>
               <span className="text-rose-400 font-bold">
-                Due: {formatCurrency(previewStats.due)}
+                Baaki: {formatCurrency(previewStats.due)}
               </span>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="bg-white px-3.5 py-3 sm:px-5 sm:py-3.5 border-t-2 border-zinc-900 flex items-center justify-between gap-2 sm:gap-3 shrink-0 safe-bottom sm:pb-3.5">
+        <div className="bg-white px-3.5 py-3 sm:px-5 sm:py-3.5 border-t border-zinc-200 flex items-center justify-between gap-2 sm:gap-3 shrink-0 safe-bottom sm:pb-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 sm:px-4 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 font-bold rounded-xl text-xs border border-zinc-300 transition-colors cursor-pointer shrink-0"
+            className="px-4 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 font-bold rounded-xl text-xs border border-zinc-300 transition-colors cursor-pointer shrink-0"
           >
             Cancel
           </button>
@@ -688,14 +647,11 @@ export const TourPDFExportModal: React.FC<TourPDFExportModalProps> = ({
             type="button"
             onClick={handleDownload}
             disabled={previewStats.bookingsCount === 0}
-            className="flex-1 sm:flex-initial px-4 sm:px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 shadow-md transition-all cursor-pointer active:scale-95"
+            className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-95"
           >
             <FileDown className="w-4 h-4 stroke-[2.5] shrink-0" />
-            <span className="sm:hidden">
+            <span>
               Download PDF ({previewStats.bookingsCount} • {previewStats.pax} PAX)
-            </span>
-            <span className="hidden sm:inline">
-              Download PDF Now ({previewStats.bookingsCount} Bookings • {previewStats.pax} PAX)
             </span>
           </button>
         </div>

@@ -26,6 +26,7 @@ import { TourMember, TourType, TravelClass, TourPaymentMode, PaymentMethod, Paym
 import { GoogleContactsAutofill } from './GoogleContactsAutofill';
 import { saveCustomerToContactsCache } from '../../services/googleContacts';
 import { PricingDiscountSettingsPanel } from './PricingDiscountSettingsPanel';
+import { getRoomEligiblePaxCount, calculateRoomUnitCharge } from '../../utils/tourPricing';
 
 interface AddTourBookingModalProps {
   isOpen: boolean;
@@ -235,6 +236,15 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
     setKidsCount(kids);
   };
 
+  // Eligible PAX count for Room Pricing (Adults + 8-11y 82% kids; <8y kids excluded)
+  const roomEligiblePaxCount = useMemo(() => getRoomEligiblePaxCount(members), [members]);
+
+  // Dynamic Room Surcharge per Room: <=2 Pax -> full (₹3,000), 3 Pax -> half (₹1,500), 4+ Pax -> FREE (₹0)
+  const roomUnitSurcharge = useMemo(
+    () => calculateRoomUnitCharge(roomEligiblePaxCount, currentCoupleSurcharge),
+    [roomEligiblePaxCount, currentCoupleSurcharge]
+  );
+
   // Calculate Auto Total Amount directly from Passenger Ages + Couple Rooms (Never double-counts!)
   const calculatedTotal = useMemo(() => {
     let total = 0;
@@ -255,11 +265,11 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
     });
 
     if (couplesCount > 0) {
-      total += couplesCount * currentCoupleSurcharge;
+      total += couplesCount * roomUnitSurcharge;
     }
 
     return total;
-  }, [members, baseRatePerAdult, couplesCount, currentCoupleSurcharge, currentChild5To7Percent, currentChild8To11Percent]);
+  }, [members, baseRatePerAdult, couplesCount, roomUnitSurcharge, currentChild5To7Percent, currentChild8To11Percent]);
 
   // Update totalAmount when auto-calculating and manual override is off
   useEffect(() => {
@@ -271,7 +281,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
   const handleCoupleCountChange = (delta: number) => {
     const nextCouples = Math.max(0, couplesCount + delta);
     if (nextCouples === couplesCount) return;
-    const diff = (nextCouples - couplesCount) * currentCoupleSurcharge;
+    const diff = (nextCouples - couplesCount) * roomUnitSurcharge;
     setCouplesCount(nextCouples);
 
     if (isManualPrice) {
@@ -1105,8 +1115,14 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
                 <div className="bg-pink-50/60 p-2 rounded-xl border border-pink-300">
                   <label className="block text-[10px] font-black uppercase text-pink-800 mb-1 flex items-center gap-0.5 truncate">
                     <Heart size={10} className="fill-pink-500 text-pink-500 shrink-0" />
-                    <span className="sm:hidden truncate">Room +₹{currentCoupleSurcharge}</span>
-                    <span className="hidden sm:inline">Room (+₹{currentCoupleSurcharge})</span>
+                    <span className="sm:hidden truncate">
+                      {roomUnitSurcharge === 0 ? 'Room FREE' : `Room +₹${roomUnitSurcharge}`}
+                    </span>
+                    <span className="hidden sm:inline truncate">
+                      {roomUnitSurcharge === 0
+                        ? 'Room (FREE · 4+ Pax)'
+                        : `Room (+₹${roomUnitSurcharge}${roomEligiblePaxCount === 3 ? ' · 3 Pax' : ''})`}
+                    </span>
                   </label>
                   <div className="flex items-center justify-between">
                     <button
@@ -1127,6 +1143,19 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
                   </div>
                 </div>
               </div>
+              {roomEligiblePaxCount >= 3 && (
+                <div className="text-[10px] font-bold text-pink-800 bg-pink-50 border border-pink-200 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2">
+                  <span>
+                    🛏️ Room Rate ({roomEligiblePaxCount} Pax incl. 82% kids):{' '}
+                    <strong>{roomUnitSurcharge === 0 ? 'FREE (₹0)' : `₹${roomUnitSurcharge.toLocaleString('en-IN')}`}</strong>
+                  </span>
+                  {couplesCount > 0 && (
+                    <span className="font-mono shrink-0">
+                      {couplesCount} Room = ₹{(couplesCount * roomUnitSurcharge).toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* STEP 2 ON MOBILE (Always visible on PC): 4. Passenger Manifest */}
