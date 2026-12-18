@@ -39,6 +39,14 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [pdfModalBatchId, setPdfModalBatchId] = useState<string | null>(null);
   const [confirmDeleteBatchId, setConfirmDeleteBatchId] = useState<string | null>(null);
+  // Folder card look, switchable on the page and remembered on this device
+  const [cardStyle, setCardStyleState] = useState<'rail' | 'journey'>(() =>
+    (typeof window !== 'undefined' && localStorage.getItem('sz_folder_card_style') === 'journey') ? 'journey' : 'rail'
+  );
+  const setCardStyle = (v: 'rail' | 'journey') => {
+    setCardStyleState(v);
+    try { localStorage.setItem('sz_folder_card_style', v); } catch { /* ignore */ }
+  };
 
   // Filtered Tour Batches (must be above early return to follow Rules of Hooks)
   const filteredBatches = useMemo(() => {
@@ -198,6 +206,21 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
             <X className="w-4 h-4" />
           </button>
         )}
+        {/* Card look switch (saved on this device) */}
+        <div className="flex items-center bg-zinc-100 rounded-xl p-0.5 shrink-0" title="Folder card ka look">
+          {([['rail', 'Date rail'], ['journey', 'Journey']] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setCardStyle(k)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                cardStyle === k ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Folders List (1 full-width spacious card per row on mobile; 2-col sm / 3-col lg desktop preserved) */}
@@ -465,6 +488,173 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
                     { label: 'Non-AC', value: stats.nonAcPax, icon: <TrainFront size={11} />, tone: 'text-orange-700' },
                   ];
                   void statusPill; void tileCls; void cells;
+                  const actionsEl = (
+                          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {isConfirmingDelete ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteBatch(e, b)}
+                                  className="px-2 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
+                                >
+                                  Confirm delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteBatchId(null)}
+                                  className="px-2 py-1 rounded-md bg-zinc-100 text-zinc-700 text-[11px] font-semibold cursor-pointer"
+                                >
+                                  No
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {stats.bookingsCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleExportBatchPDF(e, b)}
+                                    title="Download Group Bookings & Payment PDF"
+                                    className="h-8 px-2 rounded-md text-zinc-600 hover:bg-zinc-100 text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <FileDown size={14} />
+                                    PDF
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteBatch(e, b)}
+                                  title="Delete Tour Folder"
+                                  className="h-8 w-8 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectBatch && onSelectBatch(b.id)}
+                                  className="h-8 pl-3 pr-2 rounded-lg bg-[#16140F] text-white text-[12px] font-semibold flex items-center gap-0.5 cursor-pointer"
+                                >
+                                  Open
+                                  <ChevronRight size={14} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                  );
+                  const tagsEl = (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {stats.flightPax > 0 && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 whitespace-nowrap">✈️ {stats.flightPax}</span>
+                      )}
+                      {stats.cancelledCount > 0 && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 whitespace-nowrap">
+                          {stats.cancelledCount} canc.
+                        </span>
+                      )}
+                    </div>
+                  );
+
+                  if (cardStyle === 'journey') {
+                    const doneDays = phase === 'completed' ? totalDays : phase === 'running' ? Math.max(0, Math.min(totalDays, dayOfTour) - 1) : 0;
+                    const currentIdx = phase === 'running' ? Math.max(0, Math.min(totalDays, dayOfTour) - 1) : -1;
+                    const endLabel = (() => {
+                      const d2 = new Date((b.departureDate || '') + 'T00:00:00');
+                      if (isNaN(d2.getTime())) return '';
+                      d2.setDate(d2.getDate() + totalDays - 1);
+                      return d2.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+                    })();
+                    const startLabel = isValid ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+                    const journeyText =
+                      phase === 'running' ? `Day ${Math.max(1, dayOfTour)} of ${totalDays}` : phase === 'upcoming' ? railText : `${totalDays} din poore`;
+                    return (
+                      <div className={`flex flex-col flex-1 gap-3 p-3.5 sm:p-4 ${phase === 'completed' ? 'opacity-85' : ''}`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`w-[52px] h-[52px] rounded-2xl border-2 flex flex-col items-center justify-center shrink-0 ${phase === 'completed' ? 'border-zinc-300 text-zinc-500' : 'border-zinc-950 text-zinc-950'}`}>
+                            <span className="text-[10px] font-bold text-orange-600 leading-none">{monthShort}</span>
+                            <span className="text-[22px] font-extrabold leading-none mt-0.5 tabular-nums">{dayNum}</span>
+                          </div>
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            <h3 className="text-[16px] font-bold text-zinc-950 truncate leading-snug">{b.destination}</h3>
+                            <p className="text-xs text-zinc-500 truncate mt-0.5">{b.title} · {b.tourType}</p>
+                          </div>
+                          <span className={`shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full border whitespace-nowrap ${statusPill.cls}`}>
+                            {phase === 'running' ? '● Running' : statusPill.text}
+                          </span>
+                        </div>
+
+                        {/* Tour journey timeline */}
+                        <div className="rounded-xl bg-zinc-50 px-3 py-2.5">
+                          <div className="flex items-center justify-between text-[11px] mb-2">
+                            <span className="text-zinc-500">Tour journey</span>
+                            <span className="font-bold text-zinc-900">{journeyText}</span>
+                          </div>
+                          <div className="flex items-center">
+                            {Array.from({ length: Math.min(totalDays, 12) }, (_, i) => {
+                              const isDone = i < doneDays;
+                              const isNow = i === currentIdx;
+                              const last = i === Math.min(totalDays, 12) - 1;
+                              return (
+                                <div key={i} className={`flex items-center ${last ? '' : 'flex-1'}`}>
+                                  <span
+                                    className={`rounded-full shrink-0 ${
+                                      isNow
+                                        ? 'w-4 h-4 bg-white border-[4px] border-orange-500 ring-4 ring-orange-500/15'
+                                        : isDone
+                                          ? 'w-3 h-3 bg-emerald-600'
+                                          : 'w-3 h-3 bg-white border-2 border-zinc-300'
+                                    }`}
+                                  />
+                                  {!last && <span className={`flex-1 h-[3px] ${i < doneDays ? 'bg-emerald-600' : 'bg-zinc-200'}`} />}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-zinc-400 mt-1.5">
+                            <span>{startLabel}</span>
+                            <span>{endLabel}</span>
+                          </div>
+                        </div>
+
+                        {/* Stat chips */}
+                        <div className="flex flex-wrap gap-1.5">
+                          {railCells.map((c) => (
+                            <span key={c.label} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-[12px]">
+                              <span className={c.tone}>{c.icon}</span>
+                              <span className="text-zinc-500">{c.label}</span>
+                              <b className={`tabular-nums ${c.tone}`}>{c.value}</b>
+                            </span>
+                          ))}
+                        </div>
+
+                        {/* Money */}
+                        <div>
+                          <div className="flex items-end justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[11px] text-zinc-500">Collected {collectedPct}%</div>
+                              <div className="text-[15px] font-bold text-emerald-700 tabular-nums truncate">
+                                {formatCurrency(stats.totalAdvance)}
+                                <span className="text-[11px] font-normal text-zinc-400"> / {formatCurrency(stats.totalRevenue)}</span>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-[11px] text-zinc-500">Baaki</div>
+                              <div className={`text-[15px] font-bold tabular-nums ${stats.totalPending > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                {stats.totalPending > 0 ? formatCurrency(stats.totalPending) : 'Clear'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-zinc-100 mt-2 overflow-hidden">
+                            <div className="h-full rounded-full bg-gradient-to-r from-orange-400 to-orange-600" style={{ width: `${collectedPct}%` }} />
+                          </div>
+                        </div>
+
+                        <div className="mt-auto flex items-center justify-between gap-2">
+                          {tagsEl}
+                          {actionsEl}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div className={`flex flex-1 items-stretch ${phase === 'completed' ? 'opacity-85' : ''}`}>
                       {/* Left date rail: colour = status */}
@@ -526,66 +716,8 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
 
                         {/* Footer */}
                         <div className="mt-auto flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            {stats.flightPax > 0 && (
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 whitespace-nowrap">✈️ {stats.flightPax}</span>
-                            )}
-                            {stats.cancelledCount > 0 && (
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 whitespace-nowrap">
-                                {stats.cancelledCount} canc.
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                            {isConfirmingDelete ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleDeleteBatch(e, b)}
-                                  className="px-2 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
-                                >
-                                  Confirm delete
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteBatchId(null)}
-                                  className="px-2 py-1 rounded-md bg-zinc-100 text-zinc-700 text-[11px] font-semibold cursor-pointer"
-                                >
-                                  No
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                {stats.bookingsCount > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => handleExportBatchPDF(e, b)}
-                                    title="Download Group Bookings & Payment PDF"
-                                    className="h-8 px-2 rounded-md text-zinc-600 hover:bg-zinc-100 text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <FileDown size={14} />
-                                    PDF
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleDeleteBatch(e, b)}
-                                  title="Delete Tour Folder"
-                                  className="h-8 w-8 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => onSelectBatch && onSelectBatch(b.id)}
-                                  className="h-8 pl-3 pr-2 rounded-lg bg-[#16140F] text-white text-[12px] font-semibold flex items-center gap-0.5 cursor-pointer"
-                                >
-                                  Open
-                                  <ChevronRight size={14} />
-                                </button>
-                              </>
-                            )}
-                          </div>
+                          {tagsEl}
+                          {actionsEl}
                         </div>
                       </div>
                     </div>
