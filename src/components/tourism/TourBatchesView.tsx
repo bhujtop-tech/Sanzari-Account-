@@ -7,6 +7,9 @@ import {
   Trash2,
   FileDown,
   X,
+  BedDouble,
+  Snowflake,
+  TrainFront,
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { TourBatch } from '../../types';
@@ -45,6 +48,39 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
     });
   }, [tourBatches, searchQuery]);
 
+  // Order: running first, then upcoming (nearest date first), completed at the bottom (latest first)
+  const todayStr = (() => {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  })();
+  // Same rule as the dashboard "Upcoming & Running" card: end = departure + durationDays - 1
+  const getBatchEndDate = (b: TourBatch): string => {
+    const dep = String(b.departureDate || '');
+    const days = Number(b.durationDays) >= 1 ? Number(b.durationDays) : 9;
+    const d = new Date(dep + 'T00:00:00');
+    if (!dep || isNaN(d.getTime())) return String(b.returnDate || dep);
+    d.setDate(d.getDate() + days - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const getBatchPhase = (b: TourBatch): 'running' | 'upcoming' | 'completed' => {
+    const dep = String(b.departureDate || '');
+    const ret = getBatchEndDate(b);
+    if (b.status === 'Cancelled' || (ret && ret < todayStr)) return 'completed';
+    if (dep && dep <= todayStr) return 'running';
+    return 'upcoming';
+  };
+  const phaseRank = { running: 0, upcoming: 1, completed: 2 } as const;
+  const sortedBatches = [...filteredBatches].sort((a, b) => {
+    const pa = getBatchPhase(a);
+    const pb = getBatchPhase(b);
+    if (pa !== pb) return phaseRank[pa] - phaseRank[pb];
+    const da = String(a.departureDate || '');
+    const db = String(b.departureDate || '');
+    return pa === 'completed' ? db.localeCompare(da) : da.localeCompare(db);
+  });
+  const daysBetween = (from: string, to: string) =>
+    Math.round((new Date(to + 'T00:00:00').getTime() - new Date(from + 'T00:00:00').getTime()) / 86400000);
+
   if (loading) {
     return <BatchesSkeleton />;
   }
@@ -82,17 +118,43 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
     );
     let acPax = 0;
     let nonAcPax = 0;
+    let flightPax = 0;
     bookings.forEach((bk) => {
       const pax = Number(bk.membersCount || 1);
       const tc = String(bk.travelClass || '').toLowerCase();
-      if (tc.includes('sleeper') || tc.includes('non-ac') || tc.includes('non ac')) {
+      if (tc.includes('flight')) {
+        flightPax += pax;
+      } else if (tc.includes('sleeper') || tc.includes('non-ac') || tc.includes('non ac')) {
         nonAcPax += pax;
       } else {
         acPax += pax;
       }
     });
+    // Passenger breakdown for the folder card (male / female / kids / rooms)
+    let maleCount = 0;
+    let femaleCount = 0;
+    let kidsCount = 0;
+    let roomsCount = 0;
+    bookings.forEach((bk) => {
+      roomsCount += Number(bk.couplesCount || 0);
+      const members = Array.isArray(bk.members) ? bk.members : [];
+      if (members.length > 0) {
+        members.forEach((m) => {
+          const age = Number(m?.age);
+          if (m?.gender === 'Child' || (Number.isFinite(age) && age > 0 && age < 12)) kidsCount += 1;
+          else if (m?.gender === 'Female') femaleCount += 1;
+          else maleCount += 1;
+        });
+      } else {
+        kidsCount += Number(bk.kidsCount || 0);
+      }
+    });
     return {
       bookingsCount: bookings.length,
+      maleCount,
+      femaleCount,
+      kidsCount,
+      roomsCount,
       cancelledCount,
       totalPassengers,
       totalRevenue,
@@ -100,6 +162,7 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
       totalPending,
       acPax,
       nonAcPax,
+      flightPax,
     };
   };
 
@@ -146,8 +209,11 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {filteredBatches.map((b) => {
+          {sortedBatches.map((b, idx) => {
             const stats = getBatchStats(b.id);
+            const phase = getBatchPhase(b);
+            const prevPhase = idx > 0 ? getBatchPhase(sortedBatches[idx - 1]) : null;
+            const showPhaseHeading = phase !== prevPhase;
 
             // Parse Date for Folder Highlight
             const d = new Date(b.departureDate);
@@ -159,9 +225,20 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
             const yearNum = isValid ? d.getFullYear() : b.departureDate.split('-')[0] || '2026';
             const isConfirmingDelete = confirmDeleteBatchId === b.id;
 
+            const phaseLabel = { running: 'Running now', upcoming: 'Upcoming', completed: 'Completed' }[phase];
             return (
+              <React.Fragment key={b.id}>
+              {showPhaseHeading && (
+                <div className="col-span-full flex items-center gap-2 pt-1 sm:pt-2">
+                  <span className={`w-2 h-2 rounded-full ${phase === 'running' ? 'bg-emerald-500' : phase === 'upcoming' ? 'bg-orange-500' : 'bg-zinc-400'}`} />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">{phaseLabel}</span>
+                  <span className="text-[11px] font-semibold text-zinc-400">
+                    {sortedBatches.filter((x) => getBatchPhase(x) === phase).length}
+                  </span>
+                  <span className="flex-1 h-px bg-zinc-200" />
+                </div>
+              )}
               <div
-                key={b.id}
                 onClick={() => {
                   if (confirmDeleteBatchId) setConfirmDeleteBatchId(null);
                   onSelectBatch && onSelectBatch(b.id);
@@ -331,151 +408,164 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
                 </div>
 
                 {/* =========================================================
-                    DESKTOP CARD LAYOUT (sm+ ONLY — 100% UNCHANGED)
+                    DESKTOP CARD LAYOUT (sm+ ONLY) - clean professional card
                     ========================================================= */}
-                <div className="hidden sm:flex sm:flex-col sm:justify-between sm:flex-1">
-                  <div>
-                    {/* Folder Top Header - White Background, Black Border & Direct PDF/Delete Option */}
-                    <div className="flex items-center justify-between border-b border-zinc-200 pb-2 mb-2.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
-                        <span>📂</span> Folder
-                      </span>
-                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        {isConfirmingDelete ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteBatch(e, b)}
-                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteBatchId(null)}
-                              className="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700 text-[9px] font-bold cursor-pointer"
-                            >
-                              No
-                            </button>
+                {(() => {
+                  const dep = String(b.departureDate || '');
+                  const totalDays = Number(b.durationDays) >= 1 ? Number(b.durationDays) : 9;
+                  const dayOfTour = dep ? daysBetween(dep, todayStr) + 1 : 0;
+                  const daysLeft = dep ? daysBetween(todayStr, dep) : 0;
+                  const collectedPct = stats.totalRevenue > 0 ? Math.min(100, Math.round((stats.totalAdvance / stats.totalRevenue) * 100)) : 0;
+                  const statusPill =
+                    phase === 'running'
+                      ? { text: `Running · Day ${Math.max(1, dayOfTour)}${totalDays ? ` of ${totalDays}` : ''}`, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                      : phase === 'upcoming'
+                        ? { text: daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Kal' : `In ${daysLeft} din`, cls: 'bg-orange-50 text-orange-700 border-orange-200' }
+                        : { text: b.status === 'Cancelled' ? 'Cancelled' : 'Completed', cls: 'bg-zinc-100 text-zinc-500 border-zinc-200' };
+                  const tileCls =
+                    phase === 'running'
+                      ? 'bg-emerald-600 text-white'
+                      : phase === 'upcoming'
+                        ? 'bg-[#16140F] text-white'
+                        : 'bg-zinc-100 text-zinc-500';
+                  const cells: { label: string; value: number; icon?: React.ReactNode; dot?: string }[] = [
+                    { label: 'Bookings', value: stats.bookingsCount },
+                    { label: 'Total pax', value: stats.totalPassengers },
+                    { label: 'Male', value: stats.maleCount, dot: 'bg-sky-500' },
+                    { label: 'Female', value: stats.femaleCount, dot: 'bg-pink-500' },
+                    { label: 'Kids', value: stats.kidsCount, dot: 'bg-amber-500' },
+                    { label: 'Rooms', value: stats.roomsCount, icon: <BedDouble size={12} /> },
+                    { label: 'AC', value: stats.acPax, icon: <Snowflake size={12} /> },
+                    { label: 'Non-AC', value: stats.nonAcPax, icon: <TrainFront size={12} /> },
+                  ];
+                  return (
+                    <div className={`hidden sm:flex sm:flex-col sm:flex-1 gap-3.5 ${phase === 'completed' ? 'opacity-80' : ''}`}>
+                      {/* Header: date tile + name + status */}
+                      <div className="flex items-start gap-3">
+                        <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 ${tileCls}`}>
+                          <span className="text-[10px] font-semibold tracking-wider opacity-80 leading-none">{monthShort}</span>
+                          <span className="text-[22px] font-bold leading-none mt-1 tabular-nums">{dayNum}</span>
+                        </div>
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <h3 className="text-[15px] font-semibold text-zinc-950 truncate leading-snug">{b.destination}</h3>
+                          <p className="text-xs text-zinc-500 truncate mt-0.5">
+                            {b.title} · {yearNum}
+                          </p>
+                        </div>
+                        <span className={`shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full border whitespace-nowrap ${statusPill.cls}`}>
+                          {statusPill.text}
+                        </span>
+                      </div>
+
+                      {/* Group summary: 4 x 2 */}
+                      <div className="rounded-xl border border-zinc-100 bg-zinc-50/70 grid grid-cols-4">
+                        {cells.map((c, i) => (
+                          <div
+                            key={c.label}
+                            className={`px-2.5 py-2 ${i % 4 !== 0 ? 'border-l border-zinc-100' : ''} ${i >= 4 ? 'border-t border-zinc-100' : ''}`}
+                          >
+                            <div className="text-base font-semibold text-zinc-950 tabular-nums leading-tight">{c.value}</div>
+                            <div className="flex items-center gap-1 text-[11px] text-zinc-500 mt-0.5 truncate">
+                              {c.dot ? <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.dot}`} /> : c.icon ? <span className="text-zinc-400 shrink-0">{c.icon}</span> : null}
+                              <span className="truncate">{c.label}</span>
+                            </div>
                           </div>
-                        ) : (
-                          <>
-                            {stats.bookingsCount > 0 && (
+                        ))}
+                      </div>
+
+                      {/* Money: collected progress + baaki */}
+                      <div>
+                        <div className="flex items-end justify-between gap-2">
+                          <div>
+                            <div className="text-[11px] text-zinc-500">Collected</div>
+                            <div className="text-sm font-semibold text-emerald-700 tabular-nums">
+                              {formatCurrency(stats.totalAdvance)}
+                              <span className="text-[11px] font-normal text-zinc-400"> / {formatCurrency(stats.totalRevenue)}</span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[11px] text-zinc-500">Baaki</div>
+                            <div className={`text-sm font-semibold tabular-nums ${stats.totalPending > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                              {stats.totalPending > 0 ? formatCurrency(stats.totalPending) : 'Clear'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-zinc-100 mt-2 overflow-hidden">
+                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${collectedPct}%` }} />
+                        </div>
+                      </div>
+
+                      {/* Footer: tags + actions */}
+                      <div className="mt-auto pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 truncate">{b.tourType}</span>
+                          {stats.flightPax > 0 && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 whitespace-nowrap">
+                              ✈️ {stats.flightPax} flight
+                            </span>
+                          )}
+                          {stats.cancelledCount > 0 && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 whitespace-nowrap">
+                              {stats.cancelledCount} cancelled
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {isConfirmingDelete ? (
+                            <>
                               <button
                                 type="button"
-                                onClick={(e) => handleExportBatchPDF(e, b)}
-                                title="Download Group Bookings & Payment PDF"
-                                className="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black flex items-center gap-1 transition-colors cursor-pointer"
+                                onClick={(e) => handleDeleteBatch(e, b)}
+                                className="px-2 py-1 rounded-md bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
                               >
-                                <FileDown size={10} />
-                                <span>PDF</span>
+                                Confirm delete
                               </button>
-                            )}
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-800 border border-zinc-300 truncate max-w-[70px]">
-                              {b.tourType}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteBatch(e, b)}
-                              title="Delete Tour Folder"
-                              className="p-1 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Highlighted Date & Destination */}
-                    <div className="flex items-center gap-2 mb-2.5">
-                      {/* Big Date Badge - White background, Black border */}
-                      <div className="px-2 py-1 rounded-xl bg-zinc-50 border-2 border-zinc-900 text-center shrink-0 min-w-[44px]">
-                        <span className="text-[8px] font-extrabold uppercase tracking-wider text-zinc-600 block leading-tight">
-                          {monthShort}
-                        </span>
-                        <span className="text-xl sm:text-2xl font-black tracking-tight text-zinc-950 block leading-none my-0.5">
-                          {dayNum}
-                        </span>
-                        <span className="text-[8px] font-bold text-zinc-500 block leading-tight">
-                          {yearNum}
-                        </span>
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 text-zinc-950">
-                          <MapPin size={12} className="shrink-0 stroke-[2.5]" />
-                          <h3 className="text-xs sm:text-sm font-black text-zinc-950 truncate tracking-tight">
-                            {b.destination}
-                          </h3>
-                        </div>
-                        <p className="text-[10px] font-semibold text-zinc-600 truncate mt-0.5">{b.title}</p>
-                      </div>
-                    </div>
-
-                    {/* Compact Rates Grid - Clean White & Zinc */}
-                    <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200 my-2 space-y-1">
-                      <div className="text-[9px] font-extrabold uppercase tracking-wider text-zinc-600 flex justify-between items-center">
-                        <span>Rates / Person</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1 text-[10px] font-bold">
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          🚆 AC: {b.priceAcTrain ? formatCurrency(b.priceAcTrain) : formatCurrency(b.basePricePerPerson || 16000)}
-                        </div>
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          🚞 Non-AC: {b.priceNonAcTrain ? formatCurrency(b.priceNonAcTrain) : '₹14k'}
-                        </div>
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          ✈️ Flight: {b.priceFlight ? formatCurrency(b.priceFlight) : '₹22k'}
-                        </div>
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          👶 Child: {b.priceChildHalf ? formatCurrency(b.priceChildHalf) : '₹7k'}
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteBatchId(null)}
+                                className="px-2 py-1 rounded-md bg-zinc-100 text-zinc-700 text-[11px] font-semibold cursor-pointer"
+                              >
+                                No
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              {stats.bookingsCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleExportBatchPDF(e, b)}
+                                  title="Download Group Bookings & Payment PDF"
+                                  className="h-7 px-2 rounded-md text-zinc-600 hover:bg-zinc-100 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <FileDown size={13} />
+                                  PDF
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteBatch(e, b)}
+                                title="Delete Tour Folder"
+                                className="h-7 w-7 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onSelectBatch && onSelectBatch(b.id)}
+                                className="h-7 pl-2.5 pr-1.5 rounded-md bg-[#16140F] text-white text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                Open
+                                <ChevronRight size={13} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
-
-                    {/* Compact Stats */}
-                    <div className="grid grid-cols-3 gap-1 bg-zinc-50 rounded-xl p-1.5 text-center text-[9px] font-medium border border-zinc-200">
-                      <div>
-                        <span className="text-zinc-500 block text-[9px]">Bookings</span>
-                        <strong className="text-zinc-950 font-bold text-xs">{stats.bookingsCount}</strong>
-                      </div>
-                      <div>
-                        <span className="text-zinc-500 block text-[9px]">Advance</span>
-                        <strong className="text-emerald-700 font-bold text-xs">{formatCurrency(stats.totalAdvance)}</strong>
-                      </div>
-                      <div>
-                        <span className="text-zinc-500 block text-[9px]">Baaki Due</span>
-                        <strong className="text-rose-600 font-bold text-xs">{formatCurrency(stats.totalPending)}</strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Actions Footer with AC vs Non-AC Pax Breakdown */}
-                  <div className="pt-2.5 mt-2.5 border-t border-zinc-200 flex items-center justify-between gap-1.5 flex-wrap">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="text-[10px] text-zinc-900 font-black">
-                        {stats.totalPassengers} Pax
-                      </span>
-                      <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 border border-blue-300 text-[9px] font-black">
-                        🚆 AC: {stats.acPax}
-                      </span>
-                      <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black">
-                        🚂 Non-AC: {stats.nonAcPax}
-                      </span>
-                      {stats.cancelledCount > 0 && (
-                        <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black">
-                          ❌ {stats.cancelledCount} Canc
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] font-bold text-zinc-900 group-hover:text-black flex items-center gap-0.5 transition-colors">
-                      <span>Open &amp; PDF</span>
-                      <ChevronRight size={12} className="text-zinc-500" />
-                    </div>
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
+              </React.Fragment>
             );
           })}
         </div>

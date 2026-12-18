@@ -110,6 +110,7 @@ export interface TourBooking {
   // Tour & Travel Options
   tourType: TourType; // 'Group Tour' | 'Private Tour'
   travelClass: TravelClass; // 'AC Train' | 'Sleeper Train' etc.
+  flightRatePerPerson?: number; // Flight option: custom per-person package rate incl. 2-way flight
   packageCategory?: 'Standard' | 'Deluxe' | 'Super Deluxe' | 'Luxury';
   
   // Financials
