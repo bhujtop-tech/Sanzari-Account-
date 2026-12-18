@@ -243,13 +243,13 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
                   if (confirmDeleteBatchId) setConfirmDeleteBatchId(null);
                   onSelectBatch && onSelectBatch(b.id);
                 }}
-                className="bg-white text-zinc-950 rounded-2xl border-2 border-zinc-900 shadow-sm p-3.5 sm:p-4 flex flex-col justify-between hover:shadow-md active:scale-[0.99] sm:active:scale-100 transition-all group cursor-pointer"
+                className="bg-white text-zinc-950 rounded-2xl border border-zinc-200 shadow-[0_1px_2px_rgba(20,16,10,0.04),0_12px_32px_-18px_rgba(20,16,10,0.16)] sm:border-2 sm:border-zinc-900 p-3.5 sm:p-4 flex flex-col justify-between hover:shadow-md active:scale-[0.99] sm:active:scale-100 transition-all group cursor-pointer"
               >
                 {/* =========================================================
                     MOBILE-NATIVE CARD LAYOUT (< sm ONLY)
                     Full-width breathable layout — zero clipping or wrap bugs
                     ========================================================= */}
-                <div className="sm:hidden space-y-3">
+                <div className="hidden">
                   {/* Top Row: Calendar Date Box + Destination/Title + PDF & Delete */}
                   <div className="flex items-start gap-3">
                     <div className="w-[54px] py-1.5 rounded-xl bg-zinc-950 text-white text-center shrink-0">
@@ -439,7 +439,7 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
                     { label: 'Non-AC', value: stats.nonAcPax, icon: <TrainFront size={12} /> },
                   ];
                   return (
-                    <div className={`hidden sm:flex sm:flex-col sm:flex-1 gap-3.5 ${phase === 'completed' ? 'opacity-80' : ''}`}>
+                    <div className={`flex flex-col flex-1 gap-3.5 ${phase === 'completed' ? 'opacity-80' : ''}`}>
                       {/* Header: date tile + name + status */}
                       <div className="flex items-start gap-3">
                         <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 ${tileCls}`}>
