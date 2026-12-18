@@ -118,10 +118,13 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
     );
     let acPax = 0;
     let nonAcPax = 0;
+    let flightPax = 0;
     bookings.forEach((bk) => {
       const pax = Number(bk.membersCount || 1);
       const tc = String(bk.travelClass || '').toLowerCase();
-      if (tc.includes('sleeper') || tc.includes('non-ac') || tc.includes('non ac')) {
+      if (tc.includes('flight')) {
+        flightPax += pax;
+      } else if (tc.includes('sleeper') || tc.includes('non-ac') || tc.includes('non ac')) {
         nonAcPax += pax;
       } else {
         acPax += pax;
@@ -159,6 +162,7 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
       totalPending,
       acPax,
       nonAcPax,
+      flightPax,
     };
   };
 
@@ -495,6 +499,11 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
                       <div className="mt-auto pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 truncate">{b.tourType}</span>
+                          {stats.flightPax > 0 && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 whitespace-nowrap">
+                              ✈️ {stats.flightPax} flight
+                            </span>
+                          )}
                           {stats.cancelledCount > 0 && (
                             <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 whitespace-nowrap">
                               {stats.cancelledCount} cancelled

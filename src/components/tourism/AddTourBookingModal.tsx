@@ -158,6 +158,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
 
   // Travel Class & Package Category
   const [travelClass, setTravelClass] = useState<TravelClass>('AC Train');
+  const [flightRatePerPerson, setFlightRatePerPerson] = useState<number>(22000);
   const [packageCategory, setPackageCategory] = useState<'Standard' | 'Deluxe' | 'Super Deluxe' | 'Luxury'>('Deluxe');
 
   // PAX Breakdown & Couple Room
@@ -214,12 +215,14 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
   const currentChild8To11Percent = tourPricingSettings?.child8To11Percent ?? 75;
 
   // Base Rate per Adult
-  const baseRatePerAdult = useMemo(() => {
-    if (travelClass === 'Sleeper Train' || travelClass === 'Non-AC Sleeper' || travelClass === 'Non-AC Train') {
-      return currentSleeperPrice;
-    }
-    return currentAcTrainPrice;
-  }, [travelClass, currentSleeperPrice, currentAcTrainPrice]);
+  const isSleeperClass = (c: TravelClass) => c === 'Sleeper Train' || c === 'Non-AC Sleeper' || c === 'Non-AC Train';
+  const getBaseRateFor = (c: TravelClass) =>
+    c === 'Flight' ? Number(flightRatePerPerson) || 0 : isSleeperClass(c) ? currentSleeperPrice : currentAcTrainPrice;
+  const baseRatePerAdult = useMemo(
+    () => getBaseRateFor(travelClass),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [travelClass, currentSleeperPrice, currentAcTrainPrice, flightRatePerPerson]
+  );
 
   // Helper to sync top Adults & Kids counters directly from Passenger Manifest ages
   const syncCountsFromMembersList = (list: TourMember[]) => {
@@ -291,15 +294,11 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
 
   const handleTravelClassChange = (newClass: TravelClass) => {
     if (travelClass === newClass) return;
-    const oldBase =
-      travelClass === 'Sleeper Train' || travelClass === 'Non-AC Sleeper' || travelClass === 'Non-AC Train'
-        ? currentSleeperPrice
-        : currentAcTrainPrice;
-    const newBase =
-      newClass === 'Sleeper Train' || newClass === 'Non-AC Sleeper' || newClass === 'Non-AC Train'
-        ? currentSleeperPrice
-        : currentAcTrainPrice;
-    const diff = (newBase - oldBase) * adultsCount;
+    if (newClass === 'Flight' && !editingTourBooking?.flightRatePerPerson) {
+      const batch = tourBatches.find((b) => b.id === selectedBatchId);
+      if (batch?.priceFlight) setFlightRatePerPerson(batch.priceFlight);
+    }
+    const diff = (getBaseRateFor(newClass) - getBaseRateFor(travelClass)) * adultsCount;
     setTravelClass(newClass);
 
     if (isManualPrice) {
@@ -325,6 +324,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
       setCustomerPhone(editingTourBooking.customerPhone || '');
       setCity(editingTourBooking.city || 'Bhuj');
       setTravelClass(editingTourBooking.travelClass || 'AC Train');
+      setFlightRatePerPerson(Number(editingTourBooking.flightRatePerPerson) || 22000);
       setPackageCategory(editingTourBooking.packageCategory || 'Deluxe');
       const initialMembers =
         editingTourBooking.members && editingTourBooking.members.length > 0
@@ -372,6 +372,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
       setCustomerPhone('');
       setCity('Bhuj');
       setTravelClass('AC Train');
+      setFlightRatePerPerson(22000);
       setPackageCategory('Deluxe');
       setAdultsCount(2);
       setKidsCount(0);
@@ -666,6 +667,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
         tourDate: tourDate || new Date().toISOString().split('T')[0],
         tourType,
         travelClass,
+        ...(travelClass === 'Flight' ? { flightRatePerPerson: Number(flightRatePerPerson) || 0 } : {}),
         packageCategory,
         membersCount: members.length,
         adultsCount: finalAdultsCount,
@@ -1027,7 +1029,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
               )}
 
               {/* Package Rate Selector Buttons */}
-              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => handleTravelClassChange('AC Train')}
@@ -1057,7 +1059,55 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
                     ₹{currentSleeperPrice.toLocaleString('en-IN')}
                   </span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTravelClassChange('Flight')}
+                  className={`p-2 sm:p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 ${
+                    travelClass === 'Flight'
+                      ? 'bg-sky-50 border-sky-600 text-zinc-950 ring-1 ring-sky-600'
+                      : 'bg-white border-zinc-200 sm:border-zinc-300 text-zinc-600 hover:border-zinc-900'
+                  }`}
+                >
+                  <span className="font-black text-xs text-zinc-950">✈️ Flight</span>
+                  <span className="text-xs font-black text-sky-700 font-mono tabular-nums whitespace-nowrap">
+                    {travelClass === 'Flight' ? `₹${(Number(flightRatePerPerson) || 0).toLocaleString('en-IN')}` : 'Custom'}
+                  </span>
+                </button>
               </div>
+
+              {/* Flight: fare changes every time, so the per-person rate (incl. 2-way flight) is typed here */}
+              {travelClass === 'Flight' && (
+                <div className="p-2.5 rounded-xl border border-sky-200 bg-sky-50/60 space-y-1.5">
+                  <label className="block text-[10px] font-black uppercase text-sky-900">
+                    Flight package / person (2-way flight ka pura kharcha sahit)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 flex items-center bg-white border border-sky-300 rounded-lg px-2.5">
+                      <span className="text-sm font-black text-zinc-500">₹</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={flightRatePerPerson || ''}
+                        onChange={(e) => {
+                          const next = Math.max(0, Number(e.target.value) || 0);
+                          if (isManualPrice) {
+                            setTotalAmount((prev) => Math.max(0, Number(prev || 0) + (next - (Number(flightRatePerPerson) || 0)) * adultsCount));
+                          }
+                          setFlightRatePerPerson(next);
+                        }}
+                        placeholder="e.g. 24000"
+                        className="w-full py-2 px-1.5 text-sm font-black text-zinc-950 bg-transparent focus:outline-none font-mono tabular-nums"
+                      />
+                    </div>
+                    <span className="text-[10px] font-bold text-sky-800 whitespace-nowrap">per adult</span>
+                  </div>
+                  <p className="text-[10px] font-semibold text-sky-800/80">
+                    Har booking me alag fare daal sakte ho. Kids ka rate isi ka {currentChild5To7Percent}% / {currentChild8To11Percent}% lagega, total apne aap set hoga.
+                  </p>
+                </div>
+              )}
 
               {/* PAX Counts: Adults, Kids, Couples */}
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
@@ -1407,7 +1457,7 @@ export const AddTourBookingModal: React.FC<AddTourBookingModalProps> = ({
                   </p>
                   <p className="text-[10px] text-zinc-300 truncate">
                     {tourType === 'Group Tour' ? tourBatchTitle : `Private (${tourDate})`} ·{' '}
-                    {travelClass === 'Sleeper Train' ? 'Sleeper' : '3AC Train'}
+                    {travelClass === 'Flight' ? 'Flight' : travelClass === 'Sleeper Train' ? 'Sleeper' : '3AC Train'}
                     {couplesCount > 0 ? ` · ${couplesCount} Room` : ''}
                   </p>
                 </div>
