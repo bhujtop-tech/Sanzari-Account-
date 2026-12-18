@@ -91,8 +91,31 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
         acPax += pax;
       }
     });
+    // Passenger breakdown for the folder card (male / female / kids / rooms)
+    let maleCount = 0;
+    let femaleCount = 0;
+    let kidsCount = 0;
+    let roomsCount = 0;
+    bookings.forEach((bk) => {
+      roomsCount += Number(bk.couplesCount || 0);
+      const members = Array.isArray(bk.members) ? bk.members : [];
+      if (members.length > 0) {
+        members.forEach((m) => {
+          const age = Number(m?.age);
+          if (m?.gender === 'Child' || (Number.isFinite(age) && age > 0 && age < 12)) kidsCount += 1;
+          else if (m?.gender === 'Female') femaleCount += 1;
+          else maleCount += 1;
+        });
+      } else {
+        kidsCount += Number(bk.kidsCount || 0);
+      }
+    });
     return {
       bookingsCount: bookings.length,
+      maleCount,
+      femaleCount,
+      kidsCount,
+      roomsCount,
       cancelledCount,
       totalPassengers,
       totalRevenue,
@@ -413,24 +436,30 @@ export const TourBatchesView: React.FC<TourBatchesViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Compact Rates Grid - Clean White & Zinc */}
-                    <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200 my-2 space-y-1">
+                    {/* Group Summary - bookings, pax, male/female/kids, rooms, AC/Non-AC */}
+                    <div className="bg-zinc-50 rounded-xl p-2 border border-zinc-200 my-2 space-y-1.5">
                       <div className="text-[9px] font-extrabold uppercase tracking-wider text-zinc-600 flex justify-between items-center">
-                        <span>Rates / Person</span>
+                        <span>Group Summary</span>
+                        <span className="normal-case tracking-normal text-zinc-500 font-bold">
+                          {stats.bookingsCount} bookings · {stats.totalPassengers} pax
+                        </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1 text-[10px] font-bold">
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          🚆 AC: {b.priceAcTrain ? formatCurrency(b.priceAcTrain) : formatCurrency(b.basePricePerPerson || 16000)}
-                        </div>
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          🚞 Non-AC: {b.priceNonAcTrain ? formatCurrency(b.priceNonAcTrain) : '₹14k'}
-                        </div>
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          ✈️ Flight: {b.priceFlight ? formatCurrency(b.priceFlight) : '₹22k'}
-                        </div>
-                        <div className="bg-white px-1.5 py-0.5 rounded text-zinc-900 border border-zinc-200 truncate">
-                          👶 Child: {b.priceChildHalf ? formatCurrency(b.priceChildHalf) : '₹7k'}
-                        </div>
+                      <div className="grid grid-cols-4 gap-1 text-center">
+                        {[
+                          { label: 'Bookings', value: stats.bookingsCount, tone: 'text-zinc-950' },
+                          { label: 'Total Pax', value: stats.totalPassengers, tone: 'text-zinc-950' },
+                          { label: '👨 Male', value: stats.maleCount, tone: 'text-sky-700' },
+                          { label: '👩 Female', value: stats.femaleCount, tone: 'text-pink-700' },
+                          { label: '👶 Kids', value: stats.kidsCount, tone: 'text-amber-700' },
+                          { label: '🛏️ Rooms', value: stats.roomsCount, tone: 'text-violet-700' },
+                          { label: '🚆 AC', value: stats.acPax, tone: 'text-emerald-700' },
+                          { label: '🚂 Non-AC', value: stats.nonAcPax, tone: 'text-orange-700' },
+                        ].map((it) => (
+                          <div key={it.label} className="bg-white rounded-lg border border-zinc-200 px-1 py-1">
+                            <strong className={`block text-sm font-black leading-tight ${it.tone}`}>{it.value}</strong>
+                            <span className="block text-[9px] font-bold text-zinc-500 truncate">{it.label}</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
 
