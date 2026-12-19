@@ -3,6 +3,7 @@ import { useData } from '../../context/DataContext';
 import { updateStoreSettings } from '../../services/db';
 import { Settings, Download, ShieldCheck, Database, FileSpreadsheet, Check, Smartphone } from 'lucide-react';
 import { PricingDiscountSettingsPanel } from '../tourism/PricingDiscountSettingsPanel';
+import { ThemePicker } from './ThemePicker';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -140,6 +141,9 @@ export const SettingsView: React.FC = () => {
         <h2 className="text-xl sm:text-2xl font-black tracking-tight text-zinc-950">Settings &amp; Data</h2>
         <p className="text-xs text-zinc-600 font-medium">Business configurations and Excel/CSV data exports</p>
       </div>
+
+      {/* App theme (look only, saved per device) */}
+      <ThemePicker />
 
       {/* Mobile Bottom Quick Action Bar Toggles (Mobile Only) */}
       <div className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-zinc-200/80 shadow-2xs space-y-3.5">

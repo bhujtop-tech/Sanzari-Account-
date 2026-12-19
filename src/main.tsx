@@ -1,6 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { applyTheme, getSavedTheme } from './utils/theme';
+
+// Apply the saved look before first paint (look only, no data involved)
+applyTheme(getSavedTheme());
 
 // Gracefully handle benign stream cancellation AbortErrors and transient background Failed to fetch in preview iframe
 window.addEventListener('unhandledrejection', (event) => {
