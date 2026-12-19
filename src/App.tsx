@@ -65,6 +65,9 @@ import { Shell } from './themes/kit/Shell';
 import { Dashboard as ThemeDashboard } from './themes/kit/Dashboard';
 import { TourDates as ThemeTourDates } from './themes/kit/TourDates';
 import { Bookings as ThemeBookings } from './themes/kit/Bookings';
+import { Khata as ThemeKhata } from './themes/kit/Khata';
+import { Leads as ThemeLeads } from './themes/kit/Leads';
+import { MissedCalls as ThemeMissedCalls } from './themes/kit/MissedCalls';
 
 const MainAppContent: React.FC = () => {
   const { user, isUnlocked, loading: authLoading } = useAuth();
@@ -253,10 +256,13 @@ const MainAppContent: React.FC = () => {
   );
 
   // Full themes A-D: own menu, header, mobile nav and dashboard. Same data, same save functions.
+  const themeOwnPage =
+    ['home', 'stock', 'sales', 'accounts'].includes(activeTab) ||
+    (activeTab === 'more' && ['inquiries', 'missed_calls'].includes(activeMoreSection));
   if (appTheme !== 'classic' && businessMode === 'tourism') {
     return (
       <>
-        <Shell theme={appTheme} ownHero={['home', 'stock', 'sales'].includes(activeTab)}>
+        <Shell theme={appTheme} ownHero={themeOwnPage}>
           {activeTab === 'home' ? (
             <ThemeDashboard onSelectBatch={(id) => setSelectedTourBatchId(id)} />
           ) : activeTab === 'stock' ? (
@@ -274,6 +280,12 @@ const MainAppContent: React.FC = () => {
                 setIsAddTourBookingOpen(true);
               }}
             />
+          ) : activeTab === 'accounts' ? (
+            <ThemeKhata />
+          ) : activeTab === 'more' && activeMoreSection === 'inquiries' ? (
+            <ThemeLeads />
+          ) : activeTab === 'more' && activeMoreSection === 'missed_calls' ? (
+            <ThemeMissedCalls />
           ) : (
             tourismViews
           )}

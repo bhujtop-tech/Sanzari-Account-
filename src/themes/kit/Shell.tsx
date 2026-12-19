@@ -36,12 +36,12 @@ export const TITLES: Record<string, { t: string; s: string }> = {
 };
 
 /* ---------------- Page header (4 looks) ---------------- */
-export const Hero: React.FC<{ title: string; sub?: string; onBooking?: () => void; children?: React.ReactNode }> = ({ title, sub, onBooking, children }) => {
+export const Hero: React.FC<{ title: string; sub?: string; onBooking?: () => void; cta?: string; children?: React.ReactNode }> = ({ title, sub, onBooking, cta = 'Nayi booking', children }) => {
   const { T, openDrawer } = useT();
   const btn = onBooking && (
     <button onClick={onBooking} className="flex items-center gap-1.5 h-10 px-3.5 sm:px-4 text-[13px] font-bold text-white cursor-pointer active:scale-95 transition-transform shrink-0"
       style={{ background: T.primary, borderRadius: T.id === 'd' ? 8 : T.id === 'c' ? 14 : 12, boxShadow: T.id === 'd' ? 'none' : '0 10px 20px -10px rgba(239,123,16,.8)' }}>
-      <Plus size={16} strokeWidth={2.6} /><span className="hidden sm:inline">Nayi booking</span>
+      <Plus size={16} strokeWidth={2.6} /><span className="hidden sm:inline">{cta}</span>
     </button>
   );
   const menuBtn = (dark: boolean, round: boolean) => (
