@@ -68,6 +68,7 @@ import { Bookings as ThemeBookings } from './themes/kit/Bookings';
 import { Khata as ThemeKhata } from './themes/kit/Khata';
 import { Leads as ThemeLeads } from './themes/kit/Leads';
 import { MissedCalls as ThemeMissedCalls } from './themes/kit/MissedCalls';
+import { Reports as ThemeReports } from './themes/kit/Reports';
 
 const MainAppContent: React.FC = () => {
   const { user, isUnlocked, loading: authLoading } = useAuth();
@@ -258,7 +259,7 @@ const MainAppContent: React.FC = () => {
   // Full themes A-D: own menu, header, mobile nav and dashboard. Same data, same save functions.
   const themeOwnPage =
     ['home', 'stock', 'sales', 'accounts'].includes(activeTab) ||
-    (activeTab === 'more' && ['inquiries', 'missed_calls'].includes(activeMoreSection));
+    (activeTab === 'more' && ['inquiries', 'missed_calls', 'reports'].includes(activeMoreSection));
   if (appTheme !== 'classic' && businessMode === 'tourism') {
     return (
       <>
@@ -286,6 +287,8 @@ const MainAppContent: React.FC = () => {
             <ThemeLeads />
           ) : activeTab === 'more' && activeMoreSection === 'missed_calls' ? (
             <ThemeMissedCalls />
+          ) : activeTab === 'more' && activeMoreSection === 'reports' ? (
+            <ThemeReports />
           ) : (
             tourismViews
           )}
