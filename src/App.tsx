@@ -63,6 +63,8 @@ import { ActivityLogsModal } from './components/common/ActivityLogsModal';
 import { useAppTheme } from './utils/theme';
 import { Shell } from './themes/kit/Shell';
 import { Dashboard as ThemeDashboard } from './themes/kit/Dashboard';
+import { TourDates as ThemeTourDates } from './themes/kit/TourDates';
+import { Bookings as ThemeBookings } from './themes/kit/Bookings';
 
 const MainAppContent: React.FC = () => {
   const { user, isUnlocked, loading: authLoading } = useAuth();
@@ -254,9 +256,24 @@ const MainAppContent: React.FC = () => {
   if (appTheme !== 'classic' && businessMode === 'tourism') {
     return (
       <>
-        <Shell theme={appTheme} ownHero={activeTab === 'home'}>
+        <Shell theme={appTheme} ownHero={['home', 'stock', 'sales'].includes(activeTab)}>
           {activeTab === 'home' ? (
             <ThemeDashboard onSelectBatch={(id) => setSelectedTourBatchId(id)} />
+          ) : activeTab === 'stock' ? (
+            <ThemeTourDates
+              onSelectBatch={(id) => setSelectedTourBatchId(id)}
+              onBookTour={(id) => {
+                setSelectedBatchForBooking(id);
+                setIsAddTourBookingOpen(true);
+              }}
+            />
+          ) : activeTab === 'sales' ? (
+            <ThemeBookings
+              onNewBooking={() => {
+                setSelectedBatchForBooking('');
+                setIsAddTourBookingOpen(true);
+              }}
+            />
           ) : (
             tourismViews
           )}

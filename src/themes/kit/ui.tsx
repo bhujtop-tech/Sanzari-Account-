@@ -174,3 +174,67 @@ export const Row: React.FC<{ children: React.ReactNode; onClick?: () => void; la
     </Tag>
   );
 };
+
+/* Page body below the header: B sits on an overlapping white sheet */
+export const Body: React.FC<{ children: React.ReactNode; sheet?: boolean }> = ({ children, sheet = true }) => {
+  const { T } = useT();
+  if (T.sheet)
+    return (
+      <div className="relative -mt-8 px-2.5 sm:px-6">
+        {sheet ? <div className="rounded-[24px] bg-white p-3 sm:p-6 shadow-[0_14px_30px_-24px_rgba(0,0,0,.45)] min-h-[60vh]">{children}</div> : children}
+      </div>
+    );
+  return <div className={T.id === 'd' ? 'px-3 sm:px-9 pt-4' : T.id === 'c' ? 'px-3 sm:px-8 pt-4' : 'px-2.5 sm:px-7 pt-4'}>{children}</div>;
+};
+
+/* Filter chips: 4 looks */
+export const Chips: React.FC<{ items: { id: string; label: string }[]; value: string; onChange: (id: string) => void }> = ({ items, value, onChange }) => {
+  const { T } = useT();
+  if (T.id === 'd')
+    return (
+      <div className="flex gap-5 overflow-x-auto no-scrollbar" style={{ borderBottom: '1px solid #EFEFEF' }}>
+        {items.map((c) => (
+          <button key={c.id} onClick={() => onChange(c.id)} className="py-2.5 text-[13px] whitespace-nowrap cursor-pointer" style={value === c.id ? { color: INK, fontWeight: 600, borderBottom: `2px solid ${INK}` } : { color: '#9A968F' }}>{c.label}</button>
+        ))}
+      </div>
+    );
+  return (
+    <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
+      {items.map((c) => {
+        const on = value === c.id;
+        const st: React.CSSProperties =
+          T.id === 'b' ? (on ? { background: '#EF7B10', color: '#fff' } : { background: '#F1EFEA', color: '#57534C' })
+          : T.id === 'c' ? (on ? { background: GRAD, color: '#fff', boxShadow: '0 8px 16px -8px rgba(239,123,16,.8)' } : { background: '#fff', color: '#57534C' })
+          : on ? { background: INK, color: '#fff' } : { background: '#fff', color: '#57534C', border: '1px solid #E6E2DB' };
+        return (
+          <button key={c.id} onClick={() => onChange(c.id)} className="px-3.5 py-1.5 text-[12.5px] font-semibold whitespace-nowrap cursor-pointer" style={{ ...st, borderRadius: T.id === 'b' ? 10 : T.id === 'c' ? 14 : 20 }}>{c.label}</button>
+        );
+      })}
+    </div>
+  );
+};
+
+export const SearchBox: React.FC<{ value: string; onChange: (v: string) => void; placeholder: string }> = ({ value, onChange, placeholder }) => {
+  const { T } = useT();
+  const st: React.CSSProperties =
+    T.id === 'a' ? { background: '#fff', border: '1px solid #E6E2DB', borderRadius: 12 }
+    : T.id === 'b' ? { background: '#F4F2EE', borderRadius: 12 }
+    : T.id === 'c' ? { background: '#fff', borderRadius: 16, boxShadow: '0 6px 18px -10px rgba(0,0,0,.2)' }
+    : { background: '#F7F7F5', borderRadius: 8 };
+  return (
+    <label className="flex items-center gap-2 h-10 min-h-10 shrink-0 sm:shrink px-3 flex-1 min-w-0" style={st}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A3A09A" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="flex-1 min-w-0 bg-transparent outline-none text-[13px]" />
+    </label>
+  );
+};
+
+export const IconBtn: React.FC<{ icon: React.FC<any>; label?: string; onClick?: (e: React.MouseEvent) => void; href?: string; primary?: boolean; danger?: boolean }> = ({ icon: Icon, label, onClick, href, primary, danger }) => {
+  const { T } = useT();
+  const st: React.CSSProperties = primary
+    ? { background: T.primary, color: '#fff', borderRadius: T.id === 'd' ? 7 : 10 }
+    : { background: T.id === 'd' || T.id === 'a' ? '#fff' : '#F4F2EE', border: T.id === 'd' || T.id === 'a' ? '1px solid #E8E5DF' : 'none', color: danger ? '#C4321E' : INK, borderRadius: T.id === 'd' ? 7 : 10 };
+  const cls = `inline-flex items-center justify-center gap-1.5 h-8 ${label ? 'px-2.5' : 'w-8'} text-[12px] font-semibold cursor-pointer shrink-0`;
+  if (href) return <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" onClick={(e) => e.stopPropagation()} className={cls} style={st} title={label}><Icon size={14} />{label}</a>;
+  return <button onClick={(e) => { e.stopPropagation(); onClick?.(e); }} className={cls} style={st} title={label}><Icon size={14} />{label && <span>{label}</span>}</button>;
+};

@@ -72,3 +72,27 @@ export const initials = (name: string) =>
     .map((w) => w[0] || '')
     .join('')
     .toUpperCase();
+
+export const batchFull = (batchId: string, bookings: TourBooking[]) => {
+  const all = bookings.filter((bk) => bk.tourBatchId === batchId);
+  const list = all.filter((bk) => bk.bookingStatus !== 'Cancelled');
+  let male = 0, female = 0, kids = 0, rooms = 0, ac = 0, nonAc = 0, flight = 0;
+  list.forEach((bk) => {
+    const pax = Number(bk.membersCount || 1);
+    const tc = String(bk.travelClass || '').toLowerCase();
+    if (tc.includes('flight')) flight += pax;
+    else if (tc.includes('sleeper') || tc.includes('non-ac') || tc.includes('non ac')) nonAc += pax;
+    else ac += pax;
+    rooms += Number(bk.couplesCount || 0);
+    const members = Array.isArray(bk.members) ? bk.members : [];
+    if (members.length) {
+      members.forEach((m: any) => {
+        const age = Number(m?.age);
+        if (m?.gender === 'Child' || (Number.isFinite(age) && age > 0 && age < 12)) kids += 1;
+        else if (m?.gender === 'Female') female += 1;
+        else male += 1;
+      });
+    } else kids += Number(bk.kidsCount || 0);
+  });
+  return { ...batchStats(batchId, bookings), male, female, kids, rooms, ac, nonAc, flight, cancelled: all.length - list.length };
+};
