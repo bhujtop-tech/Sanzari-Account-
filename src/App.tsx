@@ -60,6 +60,9 @@ import { PdfCustomizerModal } from './components/pdf/PdfCustomizerModal';
 import { TransactionDetailModal } from './components/common/TransactionDetailModal';
 import { AllActivityModal } from './components/common/AllActivityModal';
 import { ActivityLogsModal } from './components/common/ActivityLogsModal';
+import { useAppTheme } from './utils/theme';
+import { Shell } from './themes/kit/Shell';
+import { Dashboard as ThemeDashboard } from './themes/kit/Dashboard';
 
 const MainAppContent: React.FC = () => {
   const { user, isUnlocked, loading: authLoading } = useAuth();
@@ -95,6 +98,7 @@ const MainAppContent: React.FC = () => {
     setIsTourCalculatorOpen,
   } = useData();
 
+  const appTheme = useAppTheme();
   const [selectedBatchForBooking, setSelectedBatchForBooking] = useState<string>('');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
@@ -129,30 +133,8 @@ const MainAppContent: React.FC = () => {
     return <AuthScreen />;
   }
 
-  return (
-    <div className="min-h-screen bg-[#f8f9fa] flex flex-col md:flex-row text-zinc-900">
-      {/* Unified Side Menu (Collapsible on Desktop, Slide-Over on Mobile) */}
-      <Sidebar
-        isOpen={isSidebarOpen}
-        onToggle={() => setIsSidebarOpen((prev) => !prev)}
-        isMobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-      />
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-h-screen min-w-0 max-w-full overflow-x-hidden">
-        {/* Header with Business Mode Switcher */}
-        <Header
-          isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-          onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-        />
-
-        {/* View Router (Dynamically routed for Dry Fruits vs Tourism mode) */}
-        <main className="flex-1 px-2.5 sm:px-8 pt-3 sm:pt-5 pb-48 md:pb-12 overflow-y-auto max-w-full overflow-x-hidden">
-          {businessMode === 'tourism' ? (
-            /* TOURISM VIEWS */
-            <>
+  const tourismViews = (
+    <>
               {activeTab === 'home' && (
                 <TourismDashboard
                   onNavigateTab={setActiveTab}
@@ -197,40 +179,11 @@ const MainAppContent: React.FC = () => {
                   {activeMoreSection === 'logs' && <ActivityLogsModal />}
                 </>
               )}
-            </>
-          ) : (
-            /* DRY FRUIT STORE VIEWS */
-            <>
-              {activeTab === 'home' && <HomeDashboard />}
-              {activeTab === 'sales' && <SalesList />}
-              {activeTab === 'stock' && <StockView />}
-              {activeTab === 'accounts' && <AccountsView />}
+    </>
+  );
 
-              {activeTab === 'more' && (
-                <>
-                  {activeMoreSection === 'customers' && <CustomersView />}
-                  {activeMoreSection === 'products' && <ProductsView />}
-                  {activeMoreSection === 'expenses' && <ExpensesList />}
-                  {activeMoreSection === 'purchases' && <PurchasesView />}
-                  {activeMoreSection === 'vendors' && <VendorsView />}
-                  {activeMoreSection === 'users' && <UsersView />}
-                  {activeMoreSection === 'monthly' && <MonthlyView />}
-                  {activeMoreSection === 'reports' && <ReportsView />}
-                  {activeMoreSection === 'settings' && <SettingsView />}
-                  {activeMoreSection === 'logs' && <ActivityLogsModal />}
-                </>
-              )}
-            </>
-          )}
-        </main>
-
-        {/* Mobile Sticky Action Bar */}
-        <StickyMobileQuickActions />
-
-        {/* Mobile Bottom Navigation */}
-        <BottomNav />
-      </div>
-
+  const globalModals = (
+    <>
       {/* Global Transaction History Modals */}
       <TransactionDetailModal />
       <AllActivityModal />
@@ -294,6 +247,85 @@ const MainAppContent: React.FC = () => {
         isOpen={isTourCalculatorOpen}
         onClose={() => setIsTourCalculatorOpen(false)}
       />
+    </>
+  );
+
+  // Full themes A-D: own menu, header, mobile nav and dashboard. Same data, same save functions.
+  if (appTheme !== 'classic' && businessMode === 'tourism') {
+    return (
+      <>
+        <Shell theme={appTheme} ownHero={activeTab === 'home'}>
+          {activeTab === 'home' ? (
+            <ThemeDashboard onSelectBatch={(id) => setSelectedTourBatchId(id)} />
+          ) : (
+            tourismViews
+          )}
+        </Shell>
+        {globalModals}
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f8f9fa] flex flex-col md:flex-row text-zinc-900">
+      {/* Unified Side Menu (Collapsible on Desktop, Slide-Over on Mobile) */}
+      <Sidebar
+        isOpen={isSidebarOpen}
+        onToggle={() => setIsSidebarOpen((prev) => !prev)}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+      />
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-h-screen min-w-0 max-w-full overflow-x-hidden">
+        {/* Header with Business Mode Switcher */}
+        <Header
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+          onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+        />
+
+        {/* View Router (Dynamically routed for Dry Fruits vs Tourism mode) */}
+        <main className="flex-1 px-2.5 sm:px-8 pt-3 sm:pt-5 pb-48 md:pb-12 overflow-y-auto max-w-full overflow-x-hidden">
+          {businessMode === 'tourism' ? (
+            /* TOURISM VIEWS */
+            <>
+              {tourismViews}
+            </>
+          ) : (
+            /* DRY FRUIT STORE VIEWS */
+            <>
+              {activeTab === 'home' && <HomeDashboard />}
+              {activeTab === 'sales' && <SalesList />}
+              {activeTab === 'stock' && <StockView />}
+              {activeTab === 'accounts' && <AccountsView />}
+
+              {activeTab === 'more' && (
+                <>
+                  {activeMoreSection === 'customers' && <CustomersView />}
+                  {activeMoreSection === 'products' && <ProductsView />}
+                  {activeMoreSection === 'expenses' && <ExpensesList />}
+                  {activeMoreSection === 'purchases' && <PurchasesView />}
+                  {activeMoreSection === 'vendors' && <VendorsView />}
+                  {activeMoreSection === 'users' && <UsersView />}
+                  {activeMoreSection === 'monthly' && <MonthlyView />}
+                  {activeMoreSection === 'reports' && <ReportsView />}
+                  {activeMoreSection === 'settings' && <SettingsView />}
+                  {activeMoreSection === 'logs' && <ActivityLogsModal />}
+                </>
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Mobile Sticky Action Bar */}
+        <StickyMobileQuickActions />
+
+        {/* Mobile Bottom Navigation */}
+        <BottomNav />
+      </div>
+
+      {globalModals}
     </div>
   );
 };
