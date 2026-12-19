@@ -85,6 +85,7 @@
    matching the Staff app v3 style. Mobile stays exactly as before.
    ========================================================================== */
 @media (min-width: 1024px) {
+  html:is(:not([data-theme]), [data-theme="classic"]) {
   body, .bg-\[\#f8f9fa\] { background-color: #FAFAF8; }
 
   /* Lighter weights: 900 looked heavy */
@@ -137,4 +138,161 @@
   /* Header + sidebar: a touch of glass and warmth */
   header { background-color: rgba(250, 250, 248, .86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   aside { background-color: #FFFFFF; border-color: #EEECE8; }
+  }
+}
+
+/* ==========================================================================
+   THEMES (Settings > Theme). Only colours, borders, corners, shadows.
+   Layout, features and data are never touched. Choice saved per device in
+   localStorage "sz_theme" and set on <html data-theme="...">.
+   classic = default (look above). a = Clean & Soft, b = Dark Hero,
+   c = Bold Colour, d = Minimal.
+   ========================================================================== */
+
+/* Soft base shared by A, B and C (same rules as PC polish, on every screen size) */
+html:is([data-theme="a"], [data-theme="b"], [data-theme="c"]) {
+  body, .bg-\[\#f8f9fa\] { background-color: #FAFAF8; }
+
+  /* Lighter weights: 900 looked heavy */
+  .font-black { font-weight: 700; }
+  .font-extrabold { font-weight: 650; }
+
+  /* Numbers: clean Inter with even digits instead of typewriter mono */
+  .font-mono {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-feature-settings: 'tnum' 1, 'cv11' 1;
+    letter-spacing: -0.02em;
+  }
+
+  /* Thick black card borders -> hairline border + soft shadow (all breakpoint variants) */
+  [class*="border-zinc-9"]:not([class*="bg-zinc-9"]):not([class*="bg-black"]),
+  [class*="border-zinc-800"]:not([class*="bg-zinc-9"]):not([class*="bg-black"]),
+  [class*="border-black"]:not([class*="bg-zinc-9"]):not([class*="bg-black"]) {
+    border-color: #E6E2DB;
+  }
+  :is([class~="border-2"], [class~="sm:border-2"], [class~="md:border-2"], [class~="lg:border-2"], [class~="border-[3px]"], [class~="sm:border-[3px]"]):is([class*="border-zinc-9"], [class*="border-zinc-800"], [class*="border-black"]):not([class*="bg-zinc-9"]):not([class*="bg-black"]) {
+    border-width: 1px;
+  }
+  :is(section, div, article, button)[class*="rounded"]:is([class~="border-2"], [class~="sm:border-2"], [class~="md:border-2"], [class~="lg:border-2"]):is([class*="border-zinc-9"]):not([class*="bg-zinc-9"]):not([class*="bg-black"]) {
+    box-shadow: 0 1px 2px rgba(20, 16, 10, .04), 0 12px 32px -18px rgba(20, 16, 10, .16);
+  }
+
+  /* Dark buttons / cards: warm near-black */
+  .bg-zinc-950, .bg-zinc-900, .bg-black { background-color: #16140F; }
+
+  /* Main accent: blue -> Sanzari orange */
+  .bg-blue-600, .bg-blue-700, .bg-blue-500 {
+    background: linear-gradient(135deg, #FF9A3D, #EF7B10 55%, #D9620A);
+    border-color: #E0700C;
+    box-shadow: 0 8px 20px -10px rgba(239, 123, 16, .6);
+  }
+  .hover\:bg-blue-700:hover, .hover\:bg-blue-500:hover { background: #D9620A; }
+  .bg-blue-50 { background-color: #FFF4E8; }
+  .bg-blue-100 { background-color: #FFE9D2; }
+  .border-blue-100, .border-blue-200 { border-color: #FFD9B3; }
+  .text-blue-600, .text-blue-700 { color: #C25E00; }
+  .text-blue-800, .text-blue-900, .text-blue-950 { color: #7A3A00; }
+
+  /* Yellow highlight buttons -> soft orange */
+  .bg-amber-400 { background-color: #FFB066; border-color: #F59A45; }
+  .hover\:bg-amber-300:hover { background-color: #FFC48A; }
+
+  /* Purple / violet -> dark (profile, misc buttons) */
+  .bg-purple-600, .bg-violet-600, .bg-violet-700, .bg-purple-500, .bg-violet-500 { background-color: #16140F; }
+
+  /* Header + sidebar: a touch of glass and warmth */
+  header { background-color: rgba(250, 250, 248, .86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  aside { background-color: #FFFFFF; border-color: #EEECE8; }
+}
+
+/* ---------- A · Clean & Soft ---------- */
+html[data-theme="a"] {
+  body, .bg-\[\#f8f9fa\] { background-color: #FAFAF8; }
+  header { background-color: rgba(250, 250, 248, .9); }
+  nav[class*="bottom-0"] { background-color: rgba(255, 255, 255, .96); border-color: #EEEAE3; }
+  nav[class*="bottom-0"] .bg-zinc-100 { background-color: #FFF1E3; color: #C25E00; }
+  nav[class*="bottom-0"] .text-zinc-950 { color: #C25E00; }
+}
+
+/* ---------- B · Dark Hero ---------- */
+html[data-theme="b"] {
+  body, .bg-\[\#f8f9fa\] { background-color: #F4F2EE; }
+  [class*="rounded"].bg-white:is([class*="border"]) { box-shadow: 0 14px 30px -24px rgba(0, 0, 0, .45); }
+
+  /* Dark header */
+  header { background-color: #16140F !important; border-color: #2A2721; color: #fff; }
+  header :is(.text-zinc-950, .text-zinc-900, .text-zinc-800, .text-zinc-700, .text-black) { color: #FFFFFF; }
+  header :is(.text-zinc-600, .text-zinc-500, .text-zinc-400) { color: #A9A397; }
+  header :is(.bg-white, .bg-zinc-50, .bg-zinc-100, .bg-zinc-200) { background-color: #25221C; border-color: #3A352D; color: #F1EEE8; }
+  header [class*="border-zinc-"] { border-color: #3A352D; }
+
+  /* Dark sidebar */
+  aside { background-color: #16140F !important; border-color: #2A2721; color: #D8D3C9; }
+  aside :is(.text-zinc-950, .text-zinc-900, .text-zinc-800, .text-zinc-700, .text-zinc-600, .text-black) { color: #D8D3C9; }
+  aside :is(.text-zinc-500, .text-zinc-400) { color: #8A857C; }
+  aside :is(.bg-white, .bg-zinc-50, .bg-zinc-100) { background-color: #25221C; border-color: #3A352D; color: #F1EEE8; }
+  aside [class*="hover:bg-zinc-50"]:hover { background-color: #25221C; }
+  aside .bg-blue-50 { background: linear-gradient(135deg, #FF9A3D, #EF7B10 55%, #D9620A); color: #fff; }
+  aside .bg-blue-50 :is(.text-blue-600, .text-blue-700, svg) { color: #fff; }
+  aside .text-blue-700 { color: #fff; }
+  aside [class*="border-zinc-"] { border-color: #2A2721; }
+  aside .bg-amber-400, aside .bg-amber-400 * { color: #16140F; }
+
+  /* Mobile bottom bar: floating dark pill */
+  nav[class*="bottom-0"] { left: 14px; right: 14px; bottom: 12px; border-radius: 26px; background-color: #16140F; border: 0; box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .6); }
+  nav[class*="bottom-0"] :is(.text-zinc-500, .text-zinc-600) { color: #8A857C; }
+  nav[class*="bottom-0"] .text-zinc-950 { color: #FFFFFF; }
+  nav[class*="bottom-0"] .bg-zinc-100 { background: linear-gradient(135deg, #FF9A3D, #EF7B10 55%, #D9620A); color: #fff; }
+}
+
+/* ---------- C · Bold Colour ---------- */
+html[data-theme="c"] {
+  body, .bg-\[\#f8f9fa\] { background-color: #F3EFE8; }
+  .font-black { font-weight: 800; }
+  .rounded-xl { border-radius: 16px; }
+  .rounded-2xl { border-radius: 22px; }
+  .rounded-3xl { border-radius: 28px; }
+  .bg-white:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]) { border-color: transparent !important; box-shadow: 0 12px 28px -18px rgba(40, 30, 10, .4) !important; }
+  [class*="sm:rounded-3xl"] { border-radius: 26px; }
+  .bg-zinc-50 { background-color: #F7F4EF; }
+  .bg-emerald-50 { background-color: #DDF3E6; }
+  :is(.bg-red-50, .bg-rose-50) { background-color: #FBE1DC; }
+  :is(.bg-amber-50, .bg-orange-50, .bg-yellow-50) { background-color: #FFE6CC; }
+  :is(.bg-sky-50, .bg-cyan-50, .bg-indigo-50) { background-color: #DCEEFB; }
+  .bg-blue-50 { background-color: #FFE6CC; }
+  header { background-color: rgba(243, 239, 232, .92); border-color: transparent; }
+  aside { background-color: #F3EFE8; border-color: transparent; }
+  aside .bg-blue-50 { background-color: #FFFFFF; box-shadow: 0 6px 14px -10px rgba(0, 0, 0, .3); }
+  aside .bg-blue-50 :is(.text-blue-600, .text-blue-700) { color: #EF7B10; }
+  nav[class*="bottom-0"] { left: 10px; right: 10px; bottom: 10px; border-radius: 22px; background-color: #fff; border: 0; box-shadow: 0 10px 30px -12px rgba(40, 30, 10, .35); }
+  nav[class*="bottom-0"] .text-zinc-950 { color: #EF7B10; }
+  nav[class*="bottom-0"] .bg-zinc-100 { background: linear-gradient(135deg, #FF9A3D, #EF7B10 55%, #D9620A); color: #fff; }
+}
+
+/* ---------- D · Minimal ---------- */
+html[data-theme="d"] {
+  body, .bg-\[\#f8f9fa\] { background-color: #FFFFFF; }
+  .font-black, .font-extrabold { font-weight: 600; }
+  .font-bold { font-weight: 600; }
+  .font-mono { font-family: 'Inter', -apple-system, sans-serif; font-feature-settings: 'tnum' 1; letter-spacing: -0.01em; }
+  [class*="border-zinc-9"]:not([class*="bg-zinc-9"]):not([class*="bg-black"]),
+  [class*="border-zinc-8"]:not([class*="bg-zinc-9"]):not([class*="bg-black"]),
+  [class*="border-black"]:not([class*="bg-zinc-9"]):not([class*="bg-black"]) { border-color: #E8E8E6; }
+  :is([class~="border-2"], [class~="sm:border-2"], [class~="md:border-2"], [class~="lg:border-2"], [class~="border-[3px]"], [class~="sm:border-[3px]"]) { border-width: 1px; }
+  [class*="shadow"]:not(.fixed):not([class*="z-5"]) { box-shadow: none !important; }
+  .rounded-xl { border-radius: 8px; }
+  .rounded-2xl { border-radius: 10px; }
+  .rounded-3xl { border-radius: 12px; }
+  .bg-zinc-950, .bg-zinc-900, .bg-black { background-color: #16140F; }
+  .bg-blue-600, .bg-blue-700, .bg-blue-500, .bg-purple-600, .bg-violet-600, .bg-violet-700, .bg-purple-500, .bg-violet-500 { background: #16140F; border-color: #16140F; }
+  .hover\:bg-blue-700:hover, .hover\:bg-blue-500:hover { background: #000; }
+  :is(.bg-blue-50, .bg-blue-100) { background-color: #F2F2F0; }
+  :is(.border-blue-100, .border-blue-200) { border-color: #E8E8E6; }
+  :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-blue-950) { color: #16140F; }
+  .bg-amber-400 { background-color: #F2F2F0; border-color: #E8E8E6; color: #16140F; }
+  .hover\:bg-amber-300:hover { background-color: #EAEAE7; }
+  header { background-color: rgba(255, 255, 255, .94); border-color: #EFEFEF; }
+  aside { background-color: #FBFBFA; border-color: #EFEFEF; }
+  aside .bg-blue-50 { background-color: #EFEFED; }
+  nav[class*="bottom-0"] { background-color: #FFFFFF; border-color: #EFEFEF; }
 }
