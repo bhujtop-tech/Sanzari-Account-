@@ -264,23 +264,27 @@ export async function syncCacheToDefaultDatabase(): Promise<void> {
 }
 
 export async function initializeStoreDataIfEmpty(): Promise<boolean> {
+  // Runs once per device. It used to run on every page open: it read every document of 8 lists in full, every
+  // tourBookings + confirmed_bookings document again, and (syncCacheToDefaultDatabase) every saved entry one by
+  // one. That was about 3 extra reads per document per page open and used up the free daily Firebase read limit,
+  // which then stopped the Accounts app, the staff app and the customer app's My Trip until the next day.
+  // Entries made offline are now kept by Firestore's own device cache (see firebase/config.ts).
+  if (localStorage.getItem('sanzari_store_initialized_v2') === 'true') return false;
   try {
-    // 1. Sync any local cache items to Firestore (default)
-    await syncCacheToDefaultDatabase();
-
     const currentDate = getCurrentDateString();
     const currentMonth = getMonthKey(currentDate);
 
     // Fetch snapshot checks in parallel for ultra-fast response
     const [walletsSnap, productsSnap, customersSnap, salesSnap, expensesSnap, tourBatchesSnap, tourBookingsSnap, tourInquiriesSnap] = await Promise.all([
-      getDocs(collection(db, 'wallets')),
-      getDocs(collection(db, 'products')),
-      getDocs(collection(db, 'customers')),
-      getDocs(collection(db, 'sales')),
-      getDocs(collection(db, 'expenses')),
-      getDocs(collection(db, 'tourBatches')),
-      getDocs(collection(db, 'tourBookings')),
-      getDocs(collection(db, 'tourInquiries')),
+      // only "is it empty?" is asked, so one document per list is enough
+      getDocs(query(collection(db, 'wallets'), limit(1))),
+      getDocs(query(collection(db, 'products'), limit(1))),
+      getDocs(query(collection(db, 'customers'), limit(1))),
+      getDocs(query(collection(db, 'sales'), limit(1))),
+      getDocs(query(collection(db, 'expenses'), limit(1))),
+      getDocs(query(collection(db, 'tourBatches'), limit(1))),
+      getDocs(query(collection(db, 'tourBookings'), limit(1))),
+      getDocs(query(collection(db, 'tourInquiries'), limit(1))),
     ]);
 
     let seeded = false;

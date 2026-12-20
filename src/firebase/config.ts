@@ -1,18 +1,26 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  doc,
+  getDocFromServer,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
 export const databaseId = '(default)';
-// Robust connection with auto-detected long-polling to prevent proxy/iframe connection aborts
-export const db = initializeFirestore(
-  app,
-  {
-    experimentalAutoDetectLongPolling: true,
-  }
-);
+// Robust connection with auto-detected long-polling to prevent proxy/iframe connection aborts.
+// Data is kept on the device (IndexedDB, shared by all open tabs). The Firebase project is on the free plan
+// (50,000 document reads a day for the website, this app and every staff phone together). Without this, every
+// page open or reload read every document of every list again from the server; with it, a reload within
+// 30 minutes only reads what changed, and entries saved while offline are kept and sent later.
+export const db = initializeFirestore(app, {
+  experimentalAutoDetectLongPolling: true,
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
