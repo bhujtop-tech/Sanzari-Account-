@@ -4054,7 +4054,8 @@ export async function deleteCustomTourPackage(id: string, userEmail: string): Pr
 // AUDIT LOGS REAL-TIME SUBSCRIPTION
 // ----------------------------------------------------
 export function subscribeAuditLogs(callback: (logs: AuditLog[]) => void) {
-  const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'), limit(400));
+  // 100 newest: every page open reads these, and 400 was half of all reads per open (free plan: 50,000 reads/day)
+  const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'), limit(100));
   return onSnapshot(
     q,
     (snap) => {
